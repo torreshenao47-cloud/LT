@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sistema de Turnos y Novedades · Lima Transportes S.A.S.</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
   --verde:#5CB531; --verde-osc:#357C17; --verde-cla:#8FD45F; --verde-pale:#EDF7E4;
@@ -164,18 +165,19 @@ details.det[open] summary::before{content:'▾ '}
     <div class="login-err" id="loginErr"></div>
 
     <div class="login-panel on" id="panelOp">
-      <div class="f"><label>Área</label><select id="lArea" onchange="llenarLoginCol()"><option value="">Todas las áreas</option></select></div>
+      <div class="f"><label>Área</label><select id="lArea" onchange="pintarLoginCol()"><option value="">Todas las áreas</option></select></div>
       <div class="f"><label>Su nombre</label><select id="lCol"><option value="">Seleccione…</option></select></div>
       <div class="f"><label>Número de documento</label><input id="lDoc" placeholder="El registrado en Colaboradores" autocomplete="off" onkeydown="if(event.key==='Enter')loginOperativo()"></div>
       <button class="btn full" onclick="loginOperativo()">Ver mi turno</button>
     </div>
 
     <div class="login-panel" id="panelAdm">
-      <div class="f"><label>Contraseña de administrador</label><input type="password" id="lPass" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
+      <div class="f"><label>Correo</label><input type="email" id="lEmail" placeholder="admin@limatransportes.com" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
+      <div class="f"><label>Contraseña</label><input type="password" id="lPass" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
       <button class="btn full" onclick="loginAdmin()">Ingresar al sistema</button>
     </div>
 
-    <p class="login-nota">Este acceso evita el ingreso accidental de los colaboradores a la programación; no reemplaza una seguridad de nivel bancario, ya que el sistema funciona sin servidor.</p>
+    <p class="login-nota">Los datos se guardan de forma centralizada en la base de datos del sistema — no en el navegador. Los colaboradores solo pueden consultar su propio turno.</p>
   </div>
 </div>
 
@@ -193,9 +195,6 @@ details.det[open] summary::before{content:'▾ '}
   <div class="hdr-right">
     <span class="chip" id="chipUsuario" style="display:none"></span>
     <span class="chip" id="chipLey">Jornada 42 h · Ley 2101/2021 + Ley 2466/2025</span>
-    <button class="btn gris mini" id="btnRespaldo" onclick="respaldar()">⭳ Respaldo</button>
-    <button class="btn gris mini" id="btnRestaurar" onclick="document.getElementById('impFile').click()">⭱ Restaurar</button>
-    <input type="file" id="impFile" accept=".json" style="display:none">
     <button class="btn rojo mini" onclick="cerrarSesion()">⏻ Salir</button>
   </div>
 </header>
@@ -245,8 +244,8 @@ details.det[open] summary::before{content:'▾ '}
       <div class="row">
         <div class="f" id="fVArea"><label>Área</label><select id="vArea" onchange="llenarVerCol()"><option value="">Todas las áreas</option></select></div>
         <div class="f" id="fVCol"><label>Colaborador</label><select id="vCol" onchange="pintarVer()"><option value="">Seleccione…</option></select></div>
-        <div class="f"><label>Mes</label><select id="vMes" onchange="pintarVer()"></select></div>
-        <div class="f"><label>Año</label><select id="vAnio" onchange="pintarVer()"></select></div>
+        <div class="f"><label>Mes</label><select id="vMes" onchange="alCambiarMesVer()"></select></div>
+        <div class="f"><label>Año</label><select id="vAnio" onchange="alCambiarMesVer()"></select></div>
         <button class="btn gris mini" onclick="window.print()">🖨 Imprimir</button>
       </div>
     </div>
@@ -343,13 +342,13 @@ details.det[open] summary::before{content:'▾ '}
     <div class="body" id="listaFes"></div>
   </div>
   <div class="card">
-    <h2>Acceso de administrador</h2>
+    <h2>Mi cuenta de administrador</h2>
     <div class="body">
       <div class="row">
-        <div class="f"><label>Nueva contraseña de administrador</label><input type="password" id="pAdminPass" placeholder="Dejar en blanco para no cambiarla"></div>
-        <button class="btn" onclick="guardarPassAdmin()">Actualizar contraseña</button>
+        <div class="f"><label>Nueva contraseña</label><input type="password" id="pAdminPass" placeholder="Dejar en blanco para no cambiarla"></div>
+        <button class="btn" onclick="guardarPassAdmin()">Actualizar mi contraseña</button>
       </div>
-      <p class="nota" style="margin-top:10px">Esta contraseña solo evita que un colaborador entre por error a la programación; el sistema funciona sin servidor, así que no la use para proteger información realmente confidencial.</p>
+      <p class="nota" style="margin-top:10px">Cambia la contraseña de la cuenta con la que inició sesión. Para crear otras cuentas de administrador, hágalo desde el panel de Supabase (Authentication → Users).</p>
     </div>
   </div>
 </section>
@@ -390,8 +389,38 @@ let S = {conf:{...DEF_CONF}, turnos:JSON.parse(JSON.stringify(DEF_TURNOS)), cols
 let pincel='A', editando=null, ultimoCalculo=null;
 const LS='limaTransportes_novedades_v1';
 
+/* Caché local: solo acelera la primera pintura; la fuente de verdad
+   es siempre Supabase (ver sección LOGIN / SESIÓN más abajo). */
 function cargar(){ try{const d=localStorage.getItem(LS); if(d){const o=JSON.parse(d); S={...S,...o}; S.conf={...DEF_CONF,...(o.conf||{})};}}catch(e){console.warn(e)} }
-function salvar(){ try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){alert('No se pudo guardar localmente: '+e.message)} }
+function salvar(){ try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){console.warn(e)} }
+
+/* ============================================================
+   SUPABASE
+   ============================================================ */
+const SB_URL='https://ysbbqarolgypirwiqizq.supabase.co';
+const SB_ANON_KEY='sb_publishable_xXNd3lt-8TrTFu_V3HPuXw_TxIB3ukL';
+const sb=supabase.createClient(SB_URL,SB_ANON_KEY);
+function avisoError(err){ if(err){ console.error(err); alert('No se pudo guardar en la base de datos: '+err.message); } return !err; }
+
+const turnoADb=t=>({codigo:t.c, nombre:t.n, ini:t.ini||null, fin:t.fin||null, des_ini:t.desIni||null, des_min:t.desMin||0, color:t.col, tipo:t.tipo});
+const turnoDeDb=r=>({c:r.codigo, n:r.nombre, ini:r.ini||'', fin:r.fin||'', desIni:r.des_ini||'', desMin:r.des_min||0, col:r.color, tipo:r.tipo});
+const asigADb=(colId,fecha,a)=>({col_id:colId, fecha, turno_codigo:a.c, ini:a.ini||null, fin:a.fin||null, des_ini:a.desIni||null, des_min:a.desMin!=null?a.desMin:null});
+const asigDeDb=r=>({c:r.turno_codigo, ini:r.ini||undefined, fin:r.fin||undefined, desIni:r.des_ini||undefined, desMin:r.des_min!=null?r.des_min:undefined});
+const colADb=c=>({id:c.id, doc:c.doc||null, nom:c.nom, car:c.car||null, are:c.are||null, ing:c.ing||null});
+const confADb=c=>({semanal:c.semanal, noc_ini:c.nocIni, noc_fin:c.nocFin, rn:c.rn, hed:c.hed, hen:c.hen, dom:c.dom, max_dia:c.maxDia, max_sem:c.maxSem, imput:c.imput});
+const confDeDb=r=>({semanal:+r.semanal, nocIni:r.noc_ini, nocFin:r.noc_fin, rn:+r.rn, hed:+r.hed, hen:+r.hen, dom:+r.dom, maxDia:+r.max_dia, maxSem:+r.max_sem, imput:r.imput});
+
+/* Sube el catálogo completo de turnos (con su orden) y borra en Supabase
+   los códigos que ya no existan localmente. Se llama desde refrescarTurnos(). */
+async function sincronizarTurnosDB(){
+  if(!sesion||sesion.rol!=='administrador')return;
+  const filas=S.turnos.map((t,i)=>({...turnoADb(t),orden:i}));
+  avisoError((await sb.from('turnos').upsert(filas)).error);
+  const {data:existentes}=await sb.from('turnos').select('codigo');
+  const actuales=new Set(S.turnos.map(t=>t.c));
+  const aBorrar=(existentes||[]).map(r=>r.codigo).filter(c=>!actuales.has(c));
+  if(aBorrar.length) avisoError((await sb.from('turnos').delete().in('codigo',aBorrar)).error);
+}
 
 /* ============================================================
    2. FECHAS Y FESTIVOS DE COLOMBIA (Ley 51 de 1983 · Emiliani)
@@ -555,13 +584,23 @@ const LOGO_DEF="data:image/svg+xml;base64,"+btoa(`<svg xmlns="http://www.w3.org/
 
 /* ============================================================
    LOGIN / SESIÓN
-   Sistema sin servidor: esta pantalla es una barrera de uso,
-   no una seguridad real (los datos y el código son visibles
-   en el navegador de cualquiera que abra el sitio).
+   El administrador usa Supabase Auth (correo + contraseña real).
+   El colaborador nunca lee las tablas: solo puede llamar la función
+   mi_turno(), que verifica su documento del lado del servidor y
+   devuelve exclusivamente SU propio turno (ver supabase_schema.sql).
    ============================================================ */
-const DEF_ADMIN_PASS='LimaAdmin2026';
 const SES_KEY='limaTransportes_sesion_v1';
 let sesion=null;
+let canalRealtime=null;
+let temporizadorOperativo=null;
+
+function llenarMesAnio(selMesId,selAnioId){
+  const hoy=new Date();
+  if($(selMesId).options.length)return;
+  $(selMesId).innerHTML=MESES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+  const y=hoy.getFullYear(); let o=''; for(let a=y-2;a<=y+2;a++)o+=`<option value="${a}">${a}</option>`;
+  $(selAnioId).innerHTML=o; $(selMesId).value=hoy.getMonth(); $(selAnioId).value=y;
+}
 
 function cambiarRolLogin(r){
   $('rolColBtn').classList.toggle('on',r==='op');
@@ -570,80 +609,189 @@ function cambiarRolLogin(r){
   $('panelAdm').classList.toggle('on',r==='adm');
   $('loginErr').classList.remove('on');
 }
-function llenarLoginCol(){
-  const lista=colsFiltrados($('lArea').value);
+/* Trae del servidor solo id/nombre/área de cada colaborador (sin cédula) para llenar el selector del login */
+async function llenarLoginCol(){
+  const {data,error}=await sb.rpc('login_listar_colaboradores');
+  if(error){ console.error(error); return; }
+  window._loginCols=data||[];
+  const areas=[...new Set([...AREAS_DEF,...window._loginCols.map(c=>c.are).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
+  $('lArea').innerHTML='<option value="">Todas las áreas</option>'+areas.map(a=>`<option>${a}</option>`).join('');
+  pintarLoginCol();
+}
+function pintarLoginCol(){
+  const area=$('lArea').value;
+  const lista=(window._loginCols||[]).filter(c=>!area||c.are===area).sort((a,b)=>a.nom.localeCompare(b.nom));
   $('lCol').innerHTML='<option value="">Seleccione…</option>'+lista.map(c=>`<option value="${c.id}">${c.nom}</option>`).join('');
 }
 function mostrarErrLogin(msg){ $('loginErr').textContent=msg; $('loginErr').classList.add('on'); }
 
-function loginOperativo(){
+async function loginOperativo(){
   const id=$('lCol').value, doc=$('lDoc').value.trim();
   if(!id)return mostrarErrLogin('Seleccione su nombre en la lista.');
-  const c=S.cols.find(x=>x.id===id);
-  if(!c)return mostrarErrLogin('Colaborador no encontrado.');
-  if(!c.doc||!doc||doc.replace(/\D/g,'')!==String(c.doc).replace(/\D/g,''))
-    return mostrarErrLogin('El documento no coincide con el registrado para este colaborador.');
+  if(!doc)return mostrarErrLogin('Ingrese su número de documento.');
+  const hoy=new Date();
+  const {data,error}=await sb.rpc('mi_turno',{p_col_id:id,p_doc:doc,p_anio:hoy.getFullYear(),p_mes:hoy.getMonth()+1});
+  if(error||!data||!data.length)return mostrarErrLogin('El documento no coincide con el registrado para este colaborador.');
   sesion={rol:'operativo',colId:id};
-  try{sessionStorage.setItem(SES_KEY,JSON.stringify(sesion))}catch(e){}
-  entrarApp();
+  try{sessionStorage.setItem(SES_KEY,JSON.stringify({rol:'operativo',colId:id,doc}))}catch(e){}
+  await entrarComoOperativo(id,doc,data);
 }
-function loginAdmin(){
-  if($('lPass').value!==(S.adminPass||DEF_ADMIN_PASS))return mostrarErrLogin('Contraseña incorrecta.');
-  sesion={rol:'administrador'};
-  try{sessionStorage.setItem(SES_KEY,JSON.stringify(sesion))}catch(e){}
-  entrarApp();
+async function loginAdmin(){
+  const email=$('lEmail').value.trim(), pass=$('lPass').value;
+  if(!email||!pass)return mostrarErrLogin('Ingrese correo y contraseña.');
+  const {error}=await sb.auth.signInWithPassword({email,password:pass});
+  if(error)return mostrarErrLogin('Correo o contraseña incorrectos.');
+  await entrarComoAdmin();
 }
-function cerrarSesion(){
+async function cerrarSesion(){
+  if(sesion&&sesion.rol==='administrador'){ try{await sb.auth.signOut()}catch(e){} }
+  if(canalRealtime){ sb.removeChannel(canalRealtime); canalRealtime=null; }
+  if(temporizadorOperativo){ clearInterval(temporizadorOperativo); temporizadorOperativo=null; }
   sesion=null;
   try{sessionStorage.removeItem(SES_KEY)}catch(e){}
   $('app').style.display='none';
   $('login-screen').style.display='flex';
-  $('lPass').value=''; $('lDoc').value=''; $('lCol').value='';
+  $('lPass').value=''; $('lDoc').value=''; $('lCol').value=''; $('lEmail').value='';
   cambiarRolLogin('op');
+  llenarLoginCol();
 }
-function entrarApp(){
-  $('login-screen').style.display='none';
-  $('app').style.display='block';
-  aplicarRol();
-}
-function aplicarRol(){
-  const esAdmin=sesion.rol==='administrador';
-  $('mainNav').style.display=esAdmin?'flex':'none';
-  $('btnRespaldo').style.display=esAdmin?'inline-flex':'none';
-  $('btnRestaurar').style.display=esAdmin?'inline-flex':'none';
-  $('chipUsuario').style.display='inline-flex';
-  document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
+function mostrarApp(){ $('login-screen').style.display='none'; $('app').style.display='block'; }
 
-  if(esAdmin){
-    $('chipUsuario').textContent='🔑 Administrador';
-    document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='prog'));
-    $('v-prog').classList.add('on');
-    $('fVArea').style.display=''; $('fVCol').style.display=''; $('lockOpInfo').style.display='none';
-  } else {
-    const c=S.cols.find(x=>x.id===sesion.colId);
-    $('chipUsuario').textContent='👷 '+(c?c.nom:'Colaborador');
-    $('v-ver').classList.add('on');
-    $('fVArea').style.display='none'; $('fVCol').style.display='none';
-    $('lockOpInfo').style.display='block';
-    $('lockOpInfo').textContent=c?('Viendo el turno de: '+c.nom+(c.car?' · '+c.car:'')+(c.are?' · '+c.are:'')):'';
-    $('verTituloSub').textContent='Vista de solo lectura de su propio turno';
-    if(c){ $('vArea').value=c.are||''; llenarVerCol(); $('vCol').value=c.id; pintarVer(); }
-  }
+async function entrarComoAdmin(){
+  sesion={rol:'administrador'};
+  const [{data:cols},{data:turs},{data:prog},{data:conf}]=await Promise.all([
+    sb.from('colaboradores').select('*'),
+    sb.from('turnos').select('*').order('orden'),
+    sb.from('programacion').select('*'),
+    sb.from('parametros').select('*').maybeSingle()
+  ]);
+  S.cols=(cols||[]).map(r=>({id:r.id,doc:r.doc||'',nom:r.nom,car:r.car||'',are:r.are||'',ing:r.ing||''}));
+  const turnosVacios=!turs||!turs.length;
+  S.turnos=turnosVacios?JSON.parse(JSON.stringify(DEF_TURNOS)):turs.map(turnoDeDb);
+  S.prog={};
+  (prog||[]).forEach(r=>{ S.prog[r.col_id]=S.prog[r.col_id]||{}; S.prog[r.col_id][r.fecha]=asigDeDb(r); });
+  if(conf){ S.conf=confDeDb(conf); S.logo=conf.logo||null; }
+
+  await migrarLocalSiHaceFalta();
+  if(turnosVacios) await sincronizarTurnosDB(); // primer arranque: sube el catálogo por defecto
+
+  const {data:{user}}=await sb.auth.getUser();
+  $('chipUsuario').textContent='🔑 '+(user?.email||'Administrador');
+  $('chipUsuario').style.display='inline-flex';
+  $('mainNav').style.display='flex';
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='prog'));
+  document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
+  $('v-prog').classList.add('on');
+  $('fVArea').style.display=''; $('fVCol').style.display=''; $('lockOpInfo').style.display='none';
+
+  $('logoImg').src=S.logo||LOGO_DEF; $('loginLogoImg').src=S.logo||LOGO_DEF;
+  llenarSelects(); pintarPaleta(); pintarCols(); pintarCal(); pintarConf();
+  $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
+  const hoy=new Date();
+  $('fDesde').value=iso(new Date(hoy.getFullYear(),hoy.getMonth(),1));
+  $('fHasta').value=iso(new Date(hoy.getFullYear(),hoy.getMonth()+1,0));
+
+  mostrarApp();
+  activarRealtime();
 }
-function intentarSesionGuardada(){
-  try{
-    const raw=sessionStorage.getItem(SES_KEY); if(!raw)return false;
-    const s=JSON.parse(raw);
-    if(s.rol==='administrador'){ sesion=s; entrarApp(); return true; }
-    if(s.rol==='operativo'&&S.cols.some(c=>c.id===s.colId)){ sesion=s; entrarApp(); return true; }
-  }catch(e){}
-  return false;
+
+function aplicarFilasMiTurno(id,filas){
+  if(!filas||!filas.length)return;
+  const {nom,car,are}=filas[0];
+  S.cols=[{id,nom,car:car||'',are:are||'',doc:''}];
+  S.prog={[id]:{}};
+  filas.forEach(f=>{ if(f.fecha) S.prog[id][f.fecha]={c:f.turno_codigo,ini:f.ini||undefined,fin:f.fin||undefined,desIni:f.des_ini||undefined,desMin:f.des_min!=null?f.des_min:undefined}; });
 }
+async function entrarComoOperativo(id,doc,filas){
+  const [{data:turs},{data:conf}]=await Promise.all([sb.rpc('turnos_publico'),sb.rpc('parametros_publico')]);
+  S.turnos=(turs&&turs.length)?turs.map(turnoDeDb):JSON.parse(JSON.stringify(DEF_TURNOS));
+  if(conf&&conf.length){ S.conf=confDeDb(conf[0]); S.logo=conf[0].logo||null; }
+  aplicarFilasMiTurno(id,filas);
+
+  const c=S.cols[0];
+  $('chipUsuario').textContent='👷 '+(c?c.nom:'Colaborador');
+  $('chipUsuario').style.display='inline-flex';
+  $('mainNav').style.display='none';
+  document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
+  $('v-ver').classList.add('on');
+  $('fVArea').style.display='none'; $('fVCol').style.display='none';
+  $('lockOpInfo').style.display='block';
+  $('lockOpInfo').textContent=c?('Viendo el turno de: '+c.nom+(c.car?' · '+c.car:'')+(c.are?' · '+c.are:'')):'';
+  $('verTituloSub').textContent='Vista de solo lectura de su propio turno';
+  $('vCol').value=id;
+  pintarVer();
+
+  $('logoImg').src=S.logo||LOGO_DEF; $('loginLogoImg').src=S.logo||LOGO_DEF;
+  mostrarApp();
+
+  if(temporizadorOperativo)clearInterval(temporizadorOperativo);
+  temporizadorOperativo=setInterval(()=>recargarMiTurno(id,doc),30000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'&&sesion&&sesion.rol==='operativo')recargarMiTurno(id,doc);
+  });
+}
+async function recargarMiTurno(id,doc){
+  const y=+$('vAnio').value, m=+$('vMes').value;
+  const {data,error}=await sb.rpc('mi_turno',{p_col_id:id,p_doc:doc,p_anio:y,p_mes:m+1});
+  if(error)return;
+  aplicarFilasMiTurno(id,data);
+  pintarVer();
+}
+function alCambiarMesVer(){
+  if(sesion&&sesion.rol==='operativo'){
+    try{ const s=JSON.parse(sessionStorage.getItem(SES_KEY)); if(s)recargarMiTurno(s.colId,s.doc); }catch(e){}
+  } else pintarVer();
+}
+
 function guardarPassAdmin(){
   const v=$('pAdminPass').value.trim();
   if(!v)return alert('Escriba una contraseña nueva para actualizarla.');
-  S.adminPass=v; salvar(); $('pAdminPass').value='';
-  alert('Contraseña de administrador actualizada.');
+  sb.auth.updateUser({password:v}).then(({error})=>{
+    if(avisoError(error)){ $('pAdminPass').value=''; alert('Contraseña actualizada.'); }
+  });
+}
+
+/* ---------- Realtime (solo administradores) ---------- */
+function activarRealtime(){
+  if(canalRealtime)return;
+  canalRealtime=sb.channel('cambios-admin')
+    .on('postgres_changes',{event:'*',schema:'public',table:'colaboradores'},recargarAdmin)
+    .on('postgres_changes',{event:'*',schema:'public',table:'turnos'},recargarAdmin)
+    .on('postgres_changes',{event:'*',schema:'public',table:'programacion'},recargarAdmin)
+    .on('postgres_changes',{event:'*',schema:'public',table:'parametros'},recargarAdmin)
+    .subscribe();
+}
+let _recargaPendiente=null;
+function recargarAdmin(){
+  clearTimeout(_recargaPendiente);
+  _recargaPendiente=setTimeout(async()=>{
+    const [{data:cols},{data:turs},{data:prog},{data:conf}]=await Promise.all([
+      sb.from('colaboradores').select('*'), sb.from('turnos').select('*').order('orden'),
+      sb.from('programacion').select('*'), sb.from('parametros').select('*').maybeSingle()
+    ]);
+    S.cols=(cols||[]).map(r=>({id:r.id,doc:r.doc||'',nom:r.nom,car:r.car||'',are:r.are||'',ing:r.ing||''}));
+    S.turnos=(turs&&turs.length)?turs.map(turnoDeDb):S.turnos;
+    S.prog={}; (prog||[]).forEach(r=>{ S.prog[r.col_id]=S.prog[r.col_id]||{}; S.prog[r.col_id][r.fecha]=asigDeDb(r); });
+    if(conf)S.conf=confDeDb(conf);
+    pintarPaleta(); pintarCols(); pintarCal(); pintarConf(); llenarSelects();
+    if($('v-ver').classList.contains('on'))pintarVer();
+  },400);
+}
+
+/* ---------- Migración única del respaldo local anterior ---------- */
+async function migrarLocalSiHaceFalta(){
+  if(S.cols.length)return; // Supabase ya tiene datos: no hay nada que migrar
+  let local=null;
+  try{ const d=localStorage.getItem(LS); if(d)local=JSON.parse(d); }catch(e){}
+  if(!local||!local.cols||!local.cols.length)return;
+  if(!confirm('Se encontraron datos guardados en este navegador ('+local.cols.length+' colaborador(es)) que aún no están en la base de datos. ¿Subirlos ahora?'))return;
+  S.cols=local.cols; S.prog=local.prog||{}; S.turnos=local.turnos||S.turnos; S.conf={...S.conf,...(local.conf||{})}; S.logo=local.logo||null;
+  avisoError((await sb.from('colaboradores').upsert(S.cols.map(colADb))).error);
+  avisoError((await sb.from('turnos').upsert(S.turnos.map((t,i)=>({...turnoADb(t),orden:i})))).error);
+  const filasProg=[]; Object.entries(S.prog).forEach(([colId,dias])=>Object.entries(dias).forEach(([f,a])=>filasProg.push(asigADb(colId,f,a))));
+  if(filasProg.length) avisoError((await sb.from('programacion').upsert(filasProg)).error);
+  avisoError((await sb.from('parametros').update({...confADb(S.conf),logo:S.logo}).eq('id',true)).error);
+  alert('Datos migrados a la base de datos.');
 }
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
@@ -655,21 +803,24 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 
 /* ---------- Colaboradores ---------- */
-function guardarCol(){
+async function guardarCol(){
   const doc=$('cDoc').value.trim(), nom=$('cNom').value.trim();
   if(!nom)return alert('Ingrese el nombre del colaborador.');
   const o={id:editando||('c'+Date.now()+Math.floor(Math.random()*99)),doc,nom,car:$('cCar').value.trim(),are:$('cAre').value.trim(),ing:$('cIng').value};
   if(editando){const i=S.cols.findIndex(c=>c.id===editando);S.cols[i]=o;}else S.cols.push(o);
   cancelarCol(); salvar(); pintarCols(); pintarCal(); llenarSelects();
+  avisoError((await sb.from('colaboradores').upsert(colADb(o))).error);
 }
 function editarCol(id){const c=S.cols.find(x=>x.id===id);editando=id;
   $('cDoc').value=c.doc;$('cNom').value=c.nom;$('cCar').value=c.car;$('cAre').value=c.are;$('cIng').value=c.ing||'';
   $('btnCol').textContent='Actualizar';$('btnCancel').style.display='inline-flex';window.scrollTo(0,0);}
 function cancelarCol(){editando=null;['cDoc','cNom','cCar','cAre','cIng'].forEach(i=>$(i).value='');
   $('btnCol').textContent='+ Agregar';$('btnCancel').style.display='none';}
-function borrarCol(id){const c=S.cols.find(x=>x.id===id);
+async function borrarCol(id){const c=S.cols.find(x=>x.id===id);
   if(!confirm('¿Eliminar a '+c.nom+' y toda su programación?'))return;
-  S.cols=S.cols.filter(x=>x.id!==id); delete S.prog[id]; salvar(); pintarCols(); pintarCal(); llenarSelects();}
+  S.cols=S.cols.filter(x=>x.id!==id); delete S.prog[id]; salvar(); pintarCols(); pintarCal(); llenarSelects();
+  avisoError((await sb.from('colaboradores').delete().eq('id',id)).error); // el borrado en cascada limpia su programación
+}
 
 function pintarCols(){
   $('cntCol').textContent=S.cols.length+' colaborador(es)';
@@ -701,27 +852,15 @@ function horasTurno(t){ if(t.tipo==='D'||t.tipo==='N'||!t.ini)return 0;
 
 /* ---------- Calendario ---------- */
 function llenarSelects(){
-  const hoy=new Date();
-  if(!$('selMes').options.length){
-    $('selMes').innerHTML=MESES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
-    const y=hoy.getFullYear(); let o='';
-    for(let a=y-2;a<=y+2;a++)o+=`<option value="${a}">${a}</option>`;
-    $('selAnio').innerHTML=o; $('selMes').value=hoy.getMonth(); $('selAnio').value=y;
-  }
-  if(!$('vMes').options.length){
-    $('vMes').innerHTML=MESES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
-    const y=hoy.getFullYear(); let o='';
-    for(let a=y-2;a<=y+2;a++)o+=`<option value="${a}">${a}</option>`;
-    $('vAnio').innerHTML=o; $('vMes').value=hoy.getMonth(); $('vAnio').value=y;
-  }
+  llenarMesAnio('selMes','selAnio');
+  llenarMesAnio('vMes','vAnio');
   const areas=todasLasAreas();
-  ['selArea','fArea','vArea','lArea'].forEach(id=>{const v=$(id).value;
+  ['selArea','fArea','vArea'].forEach(id=>{const v=$(id).value;
     $(id).innerHTML='<option value="">Todas las áreas</option>'+areas.map(a=>`<option>${a}</option>`).join(''); $(id).value=v;});
   const v=$('fCol').value;
   $('fCol').innerHTML='<option value="">Todos los colaboradores</option>'+S.cols.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>`<option value="${c.id}">${c.nom}</option>`).join('');
   $('fCol').value=v;
   llenarVerCol();
-  llenarLoginCol();
 }
 function llenarVerCol(){
   const area=$('vArea').value, v=$('vCol').value;
@@ -808,13 +947,22 @@ function pintarCal(){
   });
   $('tblCal').innerHTML=h+'</tbody>';
 }
-function asignar(id,f,e){
-  if(e&&e.shiftKey){ delete (S.prog[id]||{})[f]; salvar(); pintarCal(); return }
+async function asignar(id,f,e){
+  if(e&&e.shiftKey){
+    delete (S.prog[id]||{})[f]; salvar(); pintarCal();
+    avisoError((await sb.from('programacion').delete().match({col_id:id,fecha:f})).error);
+    return;
+  }
   const t=turno(pincel);
   S.prog[id]=S.prog[id]||{};
   if(t.tipo==='M'){ modalManual(id,f); return }
-  if(S.prog[id][f]&&S.prog[id][f].c===pincel){ delete S.prog[id][f] } else { S.prog[id][f]={c:pincel} }
-  salvar(); pintarCal();
+  if(S.prog[id][f]&&S.prog[id][f].c===pincel){
+    delete S.prog[id][f]; salvar(); pintarCal();
+    avisoError((await sb.from('programacion').delete().match({col_id:id,fecha:f})).error);
+  } else {
+    S.prog[id][f]={c:pincel}; salvar(); pintarCal();
+    avisoError((await sb.from('programacion').upsert(asigADb(id,f,{c:pincel}))).error);
+  }
 }
 function modalManual(id,f){
   const a=(S.prog[id]||{})[f]||{}, t=turno(pincel);
@@ -832,29 +980,43 @@ function modalManual(id,f){
      <button class="btn" onclick="okManual('${id}','${f}')">Guardar turno</button></div></div>`;
   $('modal').classList.add('on');
 }
-function okManual(id,f){
+async function okManual(id,f){
   S.prog[id]=S.prog[id]||{};
-  S.prog[id][f]={c:pincel,ini:$('mIni').value,fin:$('mFin').value,desIni:$('mDI').value,desMin:+$('mDM').value||0};
+  const a={c:pincel,ini:$('mIni').value,fin:$('mFin').value,desIni:$('mDI').value,desMin:+$('mDM').value||0};
+  S.prog[id][f]=a;
   cerrarModal(); salvar(); pintarCal();
+  avisoError((await sb.from('programacion').upsert(asigADb(id,f,a))).error);
 }
 function cerrarModal(){$('modal').classList.remove('on')}
 $('modal').onclick=e=>{if(e.target.id==='modal')cerrarModal()};
 
-function copiarSemana(){
+async function copiarSemana(){
   const m=+$('selMes').value,y=+$('selAnio').value,nd=new Date(y,m+1,0).getDate();
   if(!confirm('Se replicará el patrón de los 7 primeros días del mes en el resto del mes. ¿Continuar?'))return;
+  const upserts=[], deletes=[];
   colsFiltrados($('selArea').value).forEach(c=>{
     const base=[]; for(let d=1;d<=7;d++)base.push((S.prog[c.id]||{})[iso(new Date(y,m,d))]);
     for(let d=8;d<=nd;d++){const src=base[(d-1)%7];const f=iso(new Date(y,m,d));
-      S.prog[c.id]=S.prog[c.id]||{}; if(src)S.prog[c.id][f]={...src}; else delete S.prog[c.id][f];}
+      S.prog[c.id]=S.prog[c.id]||{};
+      if(src){ S.prog[c.id][f]={...src}; upserts.push(asigADb(c.id,f,src)); }
+      else{ delete S.prog[c.id][f]; deletes.push({col_id:c.id,fecha:f}); }
+    }
   });
   salvar(); pintarCal();
+  if(upserts.length) avisoError((await sb.from('programacion').upsert(upserts)).error);
+  if(deletes.length) await Promise.all(deletes.map(d=>sb.from('programacion').delete().match(d)));
 }
-function limpiarMes(){
+async function limpiarMes(){
   const m=+$('selMes').value,y=+$('selAnio').value,nd=new Date(y,m+1,0).getDate();
   if(!confirm('Se borrarán todos los turnos de '+MESES[m]+' '+y+'. ¿Continuar?'))return;
-  colsFiltrados($('selArea').value).forEach(c=>{for(let d=1;d<=nd;d++)delete (S.prog[c.id]||{})[iso(new Date(y,m,d))]});
+  const lista=colsFiltrados($('selArea').value);
+  lista.forEach(c=>{for(let d=1;d<=nd;d++)delete (S.prog[c.id]||{})[iso(new Date(y,m,d))]});
   salvar(); pintarCal();
+  const ids=lista.map(c=>c.id);
+  if(ids.length){
+    const desde=iso(new Date(y,m,1)), hasta=iso(new Date(y,m,nd));
+    avisoError((await sb.from('programacion').delete().gte('fecha',desde).lte('fecha',hasta).in('col_id',ids)).error);
+  }
 }
 </script>
 <script>
@@ -1042,7 +1204,7 @@ function pintarConf(){
   $('listaFes').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px">'+
     Object.entries(fs).sort().map(([f,n])=>`<div style="font-size:12.5px;padding:6px 10px;background:var(--fondo);border-radius:6px"><b>${fmt(f)}</b> · ${n}</div>`).join('')+'</div>';
 }
-function refrescarTurnos(){salvar();pintarPaleta();pintarCal();pintarConf()}
+function refrescarTurnos(){salvar();pintarPaleta();pintarCal();pintarConf();sincronizarTurnosDB();}
 function modTurno(i,k,v){
   const t=S.turnos[i];
   if(k==='tipo'&&(v==='T'||v==='M')&&!t.ini){t.ini='08:00';t.fin='17:00'}
@@ -1051,7 +1213,7 @@ function modTurno(i,k,v){
 /* Cuántas veces está usado un turno en la programación */
 function usoTurno(c){let n=0;Object.values(S.prog).forEach(p=>Object.values(p).forEach(a=>{if(a.c===c)n++}));return n}
 /* Cambiar el código y arrastrar consigo toda la programación existente */
-function cambiarCodigo(i,v){
+async function cambiarCodigo(i,v){
   const nuevo=(v||'').trim().toUpperCase().replace(/\s+/g,''), viejo=S.turnos[i].c;
   if(!nuevo)return alert('El código no puede quedar vacío.')||pintarConf();
   if(nuevo===viejo)return;
@@ -1060,6 +1222,7 @@ function cambiarCodigo(i,v){
   Object.values(S.prog).forEach(p=>Object.values(p).forEach(a=>{if(a.c===viejo)a.c=nuevo}));
   if(pincel===viejo)pincel=nuevo;
   refrescarTurnos();
+  avisoError((await sb.rpc('renombrar_turno',{p_viejo:viejo,p_nuevo:nuevo})).error);
 }
 function nuevoTurno(){
   let c='T'+(S.turnos.length+1), n=1;
@@ -1068,7 +1231,7 @@ function nuevoTurno(){
   refrescarTurnos();
   setTimeout(()=>$('tblTurnos').querySelector('tbody tr:last-child input').select(),60);
 }
-function borrarTurno(i){
+async function borrarTurno(i){
   const t=S.turnos[i], u=usoTurno(t.c);
   if(S.turnos.length<=1)return alert('Debe existir al menos un turno.');
   if(!confirm('¿Eliminar el turno «'+t.c+' — '+t.n+'»?'+(u?'\n\nEstá asignado '+u+' vez(ces) en la programación. Esas casillas quedarán vacías.':'')))return;
@@ -1076,6 +1239,7 @@ function borrarTurno(i){
   S.turnos.splice(i,1);
   if(pincel===t.c)pincel=S.turnos[0].c;
   refrescarTurnos();
+  if(u) avisoError((await sb.from('programacion').delete().eq('turno_codigo',t.c)).error);
 }
 function moverTurno(i,d){
   const j=i+d; if(j<0||j>=S.turnos.length)return;
@@ -1087,48 +1251,49 @@ function restaurarTurnos(){
   if(!S.turnos.some(t=>t.c===pincel))pincel=S.turnos[0].c;
   refrescarTurnos();
 }
-function guardarConf(){
+async function guardarConf(){
   S.conf={semanal:+$('pSem').value,nocIni:$('pNocIni').value,nocFin:$('pNocFin').value,rn:+$('pRN').value,
     hed:+$('pHED').value,hen:+$('pHEN').value,dom:+$('pDOM').value,maxDia:+$('pMaxD').value,maxSem:+$('pMaxS').value,imput:$('pImput').value};
   salvar(); pintarPaleta(); pintarCal();
   $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
-  alert('Parámetros actualizados.');
+  const {error}=await sb.from('parametros').update(confADb(S.conf)).eq('id',true);
+  if(avisoError(error))alert('Parámetros actualizados.');
 }
-function respaldar(){
-  const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}), a=document.createElement('a');
-  a.href=URL.createObjectURL(b); a.download='Respaldo_Lima_Transportes_'+iso(new Date())+'.json'; a.click();
-}
-$('impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.cols)throw 0;S={...S,...o};S.conf={...DEF_CONF,...(o.conf||{})};salvar();inicio();alert('Respaldo restaurado.')}catch(x){alert('El archivo no es un respaldo válido.')}};
-  r.readAsText(f); e.target.value='';};
-$('logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{S.logo=r.result;salvar();$('logoImg').src=S.logo;$('loginLogoImg').src=S.logo};r.readAsDataURL(f);e.target.value='';};
+$('logoFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=async()=>{S.logo=r.result;salvar();$('logoImg').src=S.logo;$('loginLogoImg').src=S.logo;
+    avisoError((await sb.from('parametros').update({logo:S.logo}).eq('id',true)).error);
+  };r.readAsDataURL(f);e.target.value='';};
 
-function demo(){
-  if(S.cols.length)return;
-  const base=[['1020345678','Carlos Andrés Ramírez','Conductor','Operaciones'],
-    ['52987412','Luisa Fernanda Gómez','Auxiliar logística','Operaciones'],
-    ['79654321','Jorge Enrique Martínez','Coordinador de patio','Operaciones'],
-    ['1098765432','Diana Marcela Ruiz','Analista de nómina','Gestión Humana']];
-  base.forEach((b,i)=>S.cols.push({id:'demo'+i,doc:b[0],nom:b[1],car:b[2],are:b[3],ing:''}));
-  const pat=[['D','D','N','N','DES','DES','D'],['B','B','B','B','B','DES','DES'],
-    ['D8','D8','T8','T8','N8','N8','DES'],['A','A','A','A','A','DES','DES']];
-  const hoy=new Date(), y=hoy.getFullYear(), m=hoy.getMonth(), nd=new Date(y,m+1,0).getDate();
-  S.cols.forEach((c,i)=>{S.prog[c.id]={};
-    for(let d=1;d<=nd;d++){const dt=new Date(y,m,d);S.prog[c.id][iso(dt)]={c:pat[i][dowLun(dt)]}}});
-  salvar();
+/* ============================================================
+   ARRANQUE
+   Si ya hay una sesión de administrador activa (Supabase Auth
+   persiste su propio token), entra directo. Si hay una sesión de
+   colaborador guardada, revalida su documento contra el servidor
+   antes de mostrarle nada. Si no hay ninguna, muestra el login.
+   ============================================================ */
+async function iniciarApp(){
+  llenarMesAnio('selMes','selAnio');
+  llenarMesAnio('vMes','vAnio');
+  cambiarRolLogin('op');
+
+  const {data:{session}}=await sb.auth.getSession();
+  if(session){ await entrarComoAdmin(); return; }
+
+  try{
+    const raw=sessionStorage.getItem(SES_KEY);
+    if(raw){
+      const s=JSON.parse(raw);
+      if(s.rol==='operativo'&&s.colId&&s.doc){
+        const hoy=new Date();
+        const {data,error}=await sb.rpc('mi_turno',{p_col_id:s.colId,p_doc:s.doc,p_anio:hoy.getFullYear(),p_mes:hoy.getMonth()+1});
+        if(!error&&data&&data.length){ sesion={rol:'operativo',colId:s.colId}; await entrarComoOperativo(s.colId,s.doc,data); return; }
+      }
+    }
+  }catch(e){}
+
+  await llenarLoginCol();
 }
-function inicio(){
-  $('logoImg').src=S.logo||LOGO_DEF;
-  $('loginLogoImg').src=S.logo||LOGO_DEF;
-  llenarSelects(); pintarPaleta(); pintarCols(); pintarCal(); pintarConf();
-  $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
-  const hoy=new Date();
-  $('fDesde').value=iso(new Date(hoy.getFullYear(),hoy.getMonth(),1));
-  $('fHasta').value=iso(new Date(hoy.getFullYear(),hoy.getMonth()+1,0));
-  intentarSesionGuardada();
-}
-cargar(); demo(); inicio();
+iniciarApp();
 </script>
 </body>
 </html>
