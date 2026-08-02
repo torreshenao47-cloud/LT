@@ -172,7 +172,7 @@ details.det[open] summary::before{content:'▾ '}
     </div>
 
     <div class="login-panel" id="panelAdm">
-      <div class="f"><label>Correo</label><input type="email" id="lEmail" placeholder="admin@limatransportes.com" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
+      <div class="f"><label>Correo o usuario</label><input type="text" id="lEmail" placeholder="admin@limatransportes.com o su usuario" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
       <div class="f"><label>Contraseña</label><input type="password" id="lPass" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
       <button class="btn full" onclick="loginAdmin()">Ingresar al sistema</button>
     </div>
@@ -637,10 +637,16 @@ async function loginOperativo(){
   await entrarComoOperativo(id,doc,data);
 }
 async function loginAdmin(){
-  const email=$('lEmail').value.trim(), pass=$('lPass').value;
-  if(!email||!pass)return mostrarErrLogin('Ingrese correo y contraseña.');
+  const entrada=$('lEmail').value.trim(), pass=$('lPass').value;
+  if(!entrada||!pass)return mostrarErrLogin('Ingrese su correo o usuario y la contraseña.');
+  let email=entrada;
+  if(!entrada.includes('@')){
+    const {data,error:eUsr}=await sb.rpc('email_por_usuario',{p_usuario:entrada});
+    if(eUsr||!data)return mostrarErrLogin('Usuario no encontrado.');
+    email=data;
+  }
   const {error}=await sb.auth.signInWithPassword({email,password:pass});
-  if(error)return mostrarErrLogin('Correo o contraseña incorrectos.');
+  if(error)return mostrarErrLogin('Correo, usuario o contraseña incorrectos.');
   await entrarComoAdmin();
 }
 async function cerrarSesion(){

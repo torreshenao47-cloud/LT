@@ -149,3 +149,16 @@ grant execute on function renombrar_turno(text, text) to authenticated;
 -- ---------- 5. TIEMPO REAL (solo para administradores autenticados) ----------
 
 alter publication supabase_realtime add table colaboradores, turnos, programacion, parametros;
+
+-- ---------- 6. LOGIN DE ADMINISTRADOR CON USUARIO (además de correo) ----------
+-- El usuario se guarda en los "User Metadata" de cada cuenta, en Supabase:
+-- Authentication → Users → (clic en la cuenta) → Raw User Meta Data, por ejemplo:
+--   {"username": "josmar"}
+-- Esta función traduce ese usuario a su correo para poder iniciar sesión.
+
+create or replace function email_por_usuario(p_usuario text)
+returns text
+language sql security definer set search_path = public, auth as $$
+  select email from auth.users where raw_user_meta_data->>'username' = p_usuario limit 1;
+$$;
+grant execute on function email_por_usuario(text) to anon;
