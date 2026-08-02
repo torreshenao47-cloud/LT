@@ -122,10 +122,64 @@ details.det[open] summary::before{content:'▾ '}
 .nota{font-size:11.5px;color:var(--gris);line-height:1.6}
 .pill-ley{background:var(--azul-pale);color:var(--azul);border:1px solid #C5DDF0;border-radius:6px;padding:9px 13px;font-size:12px;line-height:1.6}
 @media print{header,nav,.no-print{display:none!important}main{padding:0}.wrap-cal{max-height:none;overflow:visible}.card{box-shadow:none;page-break-inside:avoid}}
+
+/* ---------- Login ---------- */
+#login-screen{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:linear-gradient(135deg,var(--verde-osc),var(--verde) 55%,var(--amarillo) 145%)}
+#login-screen::before,#login-screen::after{content:'';position:absolute;border-radius:50%;filter:blur(70px);opacity:.4;pointer-events:none;animation:flota 16s ease-in-out infinite}
+#login-screen::before{width:440px;height:440px;background:var(--amarillo);top:-140px;left:-110px}
+#login-screen::after{width:400px;height:400px;background:var(--verde-cla);bottom:-160px;right:-100px;animation-delay:-8s}
+@keyframes flota{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(36px,26px) scale(1.1)}}
+.login-card{position:relative;z-index:1;background:var(--blanco);width:100%;max-width:420px;margin:20px;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3);padding:32px 30px 26px;animation:aparecer .5s ease}
+@keyframes aparecer{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.login-logo{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:2px}
+.login-logo img{height:44px}
+.login-sub{text-align:center;color:var(--gris);font-size:12px;margin:2px 0 18px}
+.login-role{display:flex;gap:5px;background:var(--fondo);border-radius:10px;padding:4px;margin-bottom:16px}
+.login-role button{flex:1;background:none;border:none;padding:10px 6px;border-radius:8px;font-weight:700;font-size:12px;color:var(--gris);cursor:pointer;transition:.15s}
+.login-role button.on{background:var(--blanco);color:var(--verde-osc);box-shadow:0 2px 6px rgba(29,43,24,.14)}
+.login-panel{display:none}
+.login-panel.on{display:block;animation:aparecer .3s ease}
+.login-panel .f{width:100%;margin-bottom:11px}
+.login-panel .f input,.login-panel .f select{width:100%}
+.login-err{background:var(--rojo-pale);color:var(--rojo);font-size:12px;padding:8px 11px;border-radius:7px;margin-bottom:12px;display:none}
+.login-err.on{display:block}
+.btn.full{width:100%;justify-content:center;padding:11px}
+.login-nota{font-size:10.5px;color:var(--gris);text-align:center;margin-top:16px;line-height:1.5}
+#lockOpInfo{display:none}
 </style>
 </head>
 <body>
 
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo"><img id="loginLogoImg" alt="Lima Transportes S.A.S."></div>
+    <p class="login-sub">Sistema de Turnos y Novedades</p>
+
+    <div class="login-role">
+      <button class="on" id="rolColBtn" onclick="cambiarRolLogin('op')">👷 Soy colaborador</button>
+      <button id="rolAdmBtn" onclick="cambiarRolLogin('adm')">🔑 Soy administrador</button>
+    </div>
+
+    <div class="login-err" id="loginErr"></div>
+
+    <div class="login-panel on" id="panelOp">
+      <div class="f"><label>Área</label><select id="lArea" onchange="llenarLoginCol()"><option value="">Todas las áreas</option></select></div>
+      <div class="f"><label>Su nombre</label><select id="lCol"><option value="">Seleccione…</option></select></div>
+      <div class="f"><label>Número de documento</label><input id="lDoc" placeholder="El registrado en Colaboradores" autocomplete="off" onkeydown="if(event.key==='Enter')loginOperativo()"></div>
+      <button class="btn full" onclick="loginOperativo()">Ver mi turno</button>
+    </div>
+
+    <div class="login-panel" id="panelAdm">
+      <div class="f"><label>Contraseña de administrador</label><input type="password" id="lPass" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter')loginAdmin()"></div>
+      <button class="btn full" onclick="loginAdmin()">Ingresar al sistema</button>
+    </div>
+
+    <p class="login-nota">Este acceso evita el ingreso accidental de los colaboradores a la programación; no reemplaza una seguridad de nivel bancario, ya que el sistema funciona sin servidor.</p>
+  </div>
+</div>
+
+<div id="app" style="display:none">
 <header>
   <div class="logo-box" onclick="document.getElementById('logoFile').click()" title="Clic para cargar el logo oficial de la empresa">
     <img id="logoImg" alt="Lima Transportes S.A.S.">
@@ -137,14 +191,16 @@ details.det[open] summary::before{content:'▾ '}
     <p>Programación de personal · Liquidación de novedades · Gestión Humana</p>
   </div>
   <div class="hdr-right">
+    <span class="chip" id="chipUsuario" style="display:none"></span>
     <span class="chip" id="chipLey">Jornada 42 h · Ley 2101/2021 + Ley 2466/2025</span>
-    <button class="btn gris mini" onclick="respaldar()">⭳ Respaldo</button>
-    <button class="btn gris mini" onclick="document.getElementById('impFile').click()">⭱ Restaurar</button>
+    <button class="btn gris mini" id="btnRespaldo" onclick="respaldar()">⭳ Respaldo</button>
+    <button class="btn gris mini" id="btnRestaurar" onclick="document.getElementById('impFile').click()">⭱ Restaurar</button>
     <input type="file" id="impFile" accept=".json" style="display:none">
+    <button class="btn rojo mini" onclick="cerrarSesion()">⏻ Salir</button>
   </div>
 </header>
 
-<nav>
+<nav id="mainNav">
   <button class="on" data-v="prog">📅 Programación de turnos</button>
   <button data-v="ver">👁️ Ver mi turno</button>
   <button data-v="nov">📊 Novedades · Gestión Humana</button>
@@ -183,11 +239,12 @@ details.det[open] summary::before{content:'▾ '}
 <!-- ============ VER MI TURNO (COLABORADORES) ============ -->
 <section class="vista" id="v-ver">
   <div class="card no-print">
-    <h2>Consultar turno <span class="sub">Vista de solo lectura · cada jefe de área revisa el horario de sus colaboradores</span></h2>
+    <h2>Consultar turno <span class="sub" id="verTituloSub">Vista de solo lectura · cada jefe de área revisa el horario de sus colaboradores</span></h2>
     <div class="body">
+      <div class="pill-ley" id="lockOpInfo" style="margin-bottom:14px"></div>
       <div class="row">
-        <div class="f"><label>Área</label><select id="vArea" onchange="llenarVerCol()"><option value="">Todas las áreas</option></select></div>
-        <div class="f"><label>Colaborador</label><select id="vCol" onchange="pintarVer()"><option value="">Seleccione…</option></select></div>
+        <div class="f" id="fVArea"><label>Área</label><select id="vArea" onchange="llenarVerCol()"><option value="">Todas las áreas</option></select></div>
+        <div class="f" id="fVCol"><label>Colaborador</label><select id="vCol" onchange="pintarVer()"><option value="">Seleccione…</option></select></div>
         <div class="f"><label>Mes</label><select id="vMes" onchange="pintarVer()"></select></div>
         <div class="f"><label>Año</label><select id="vAnio" onchange="pintarVer()"></select></div>
         <button class="btn gris mini" onclick="window.print()">🖨 Imprimir</button>
@@ -285,9 +342,20 @@ details.det[open] summary::before{content:'▾ '}
     <h2>Festivos <span class="sub" id="anioFes"></span></h2>
     <div class="body" id="listaFes"></div>
   </div>
+  <div class="card">
+    <h2>Acceso de administrador</h2>
+    <div class="body">
+      <div class="row">
+        <div class="f"><label>Nueva contraseña de administrador</label><input type="password" id="pAdminPass" placeholder="Dejar en blanco para no cambiarla"></div>
+        <button class="btn" onclick="guardarPassAdmin()">Actualizar contraseña</button>
+      </div>
+      <p class="nota" style="margin-top:10px">Esta contraseña solo evita que un colaborador entre por error a la programación; el sistema funciona sin servidor, así que no la use para proteger información realmente confidencial.</p>
+    </div>
+  </div>
 </section>
 
 </main>
+</div>
 
 <div class="modal" id="modal"><div id="modalBody"></div></div>
 
@@ -485,6 +553,99 @@ const AREAS_DEF=['Contabilidad','Seguridad y tráfico','Operaciones'];
 function todasLasAreas(){ return [...new Set([...AREAS_DEF,...S.cols.map(c=>c.are).filter(Boolean)])].sort((a,b)=>a.localeCompare(b)); }
 const LOGO_DEF="data:image/svg+xml;base64,"+btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="52" cy="58" r="34" fill="#E4DC00"/><path d="M52 24a34 34 0 0 1 0 68 34 34 0 0 0 0-68z" fill="#5CB531" opacity=".85"/><path d="M46 26c8-14 24-18 34-16-2 12-12 22-26 22-4 0-8-2-8-6z" fill="#5CB531"/><path d="M52 26c6-8 14-12 22-13" stroke="#357C17" stroke-width="2" fill="none"/></svg>`);
 
+/* ============================================================
+   LOGIN / SESIÓN
+   Sistema sin servidor: esta pantalla es una barrera de uso,
+   no una seguridad real (los datos y el código son visibles
+   en el navegador de cualquiera que abra el sitio).
+   ============================================================ */
+const DEF_ADMIN_PASS='LimaAdmin2026';
+const SES_KEY='limaTransportes_sesion_v1';
+let sesion=null;
+
+function cambiarRolLogin(r){
+  $('rolColBtn').classList.toggle('on',r==='op');
+  $('rolAdmBtn').classList.toggle('on',r==='adm');
+  $('panelOp').classList.toggle('on',r==='op');
+  $('panelAdm').classList.toggle('on',r==='adm');
+  $('loginErr').classList.remove('on');
+}
+function llenarLoginCol(){
+  const lista=colsFiltrados($('lArea').value);
+  $('lCol').innerHTML='<option value="">Seleccione…</option>'+lista.map(c=>`<option value="${c.id}">${c.nom}</option>`).join('');
+}
+function mostrarErrLogin(msg){ $('loginErr').textContent=msg; $('loginErr').classList.add('on'); }
+
+function loginOperativo(){
+  const id=$('lCol').value, doc=$('lDoc').value.trim();
+  if(!id)return mostrarErrLogin('Seleccione su nombre en la lista.');
+  const c=S.cols.find(x=>x.id===id);
+  if(!c)return mostrarErrLogin('Colaborador no encontrado.');
+  if(!c.doc||!doc||doc.replace(/\D/g,'')!==String(c.doc).replace(/\D/g,''))
+    return mostrarErrLogin('El documento no coincide con el registrado para este colaborador.');
+  sesion={rol:'operativo',colId:id};
+  try{sessionStorage.setItem(SES_KEY,JSON.stringify(sesion))}catch(e){}
+  entrarApp();
+}
+function loginAdmin(){
+  if($('lPass').value!==(S.adminPass||DEF_ADMIN_PASS))return mostrarErrLogin('Contraseña incorrecta.');
+  sesion={rol:'administrador'};
+  try{sessionStorage.setItem(SES_KEY,JSON.stringify(sesion))}catch(e){}
+  entrarApp();
+}
+function cerrarSesion(){
+  sesion=null;
+  try{sessionStorage.removeItem(SES_KEY)}catch(e){}
+  $('app').style.display='none';
+  $('login-screen').style.display='flex';
+  $('lPass').value=''; $('lDoc').value=''; $('lCol').value='';
+  cambiarRolLogin('op');
+}
+function entrarApp(){
+  $('login-screen').style.display='none';
+  $('app').style.display='block';
+  aplicarRol();
+}
+function aplicarRol(){
+  const esAdmin=sesion.rol==='administrador';
+  $('mainNav').style.display=esAdmin?'flex':'none';
+  $('btnRespaldo').style.display=esAdmin?'inline-flex':'none';
+  $('btnRestaurar').style.display=esAdmin?'inline-flex':'none';
+  $('chipUsuario').style.display='inline-flex';
+  document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
+
+  if(esAdmin){
+    $('chipUsuario').textContent='🔑 Administrador';
+    document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='prog'));
+    $('v-prog').classList.add('on');
+    $('fVArea').style.display=''; $('fVCol').style.display=''; $('lockOpInfo').style.display='none';
+  } else {
+    const c=S.cols.find(x=>x.id===sesion.colId);
+    $('chipUsuario').textContent='👷 '+(c?c.nom:'Colaborador');
+    $('v-ver').classList.add('on');
+    $('fVArea').style.display='none'; $('fVCol').style.display='none';
+    $('lockOpInfo').style.display='block';
+    $('lockOpInfo').textContent=c?('Viendo el turno de: '+c.nom+(c.car?' · '+c.car:'')+(c.are?' · '+c.are:'')):'';
+    $('verTituloSub').textContent='Vista de solo lectura de su propio turno';
+    if(c){ $('vArea').value=c.are||''; llenarVerCol(); $('vCol').value=c.id; pintarVer(); }
+  }
+}
+function intentarSesionGuardada(){
+  try{
+    const raw=sessionStorage.getItem(SES_KEY); if(!raw)return false;
+    const s=JSON.parse(raw);
+    if(s.rol==='administrador'){ sesion=s; entrarApp(); return true; }
+    if(s.rol==='operativo'&&S.cols.some(c=>c.id===s.colId)){ sesion=s; entrarApp(); return true; }
+  }catch(e){}
+  return false;
+}
+function guardarPassAdmin(){
+  const v=$('pAdminPass').value.trim();
+  if(!v)return alert('Escriba una contraseña nueva para actualizarla.');
+  S.adminPass=v; salvar(); $('pAdminPass').value='';
+  alert('Contraseña de administrador actualizada.');
+}
+
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
   document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
@@ -554,12 +715,13 @@ function llenarSelects(){
     $('vAnio').innerHTML=o; $('vMes').value=hoy.getMonth(); $('vAnio').value=y;
   }
   const areas=todasLasAreas();
-  ['selArea','fArea','vArea'].forEach(id=>{const v=$(id).value;
+  ['selArea','fArea','vArea','lArea'].forEach(id=>{const v=$(id).value;
     $(id).innerHTML='<option value="">Todas las áreas</option>'+areas.map(a=>`<option>${a}</option>`).join(''); $(id).value=v;});
   const v=$('fCol').value;
   $('fCol').innerHTML='<option value="">Todos los colaboradores</option>'+S.cols.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>`<option value="${c.id}">${c.nom}</option>`).join('');
   $('fCol').value=v;
   llenarVerCol();
+  llenarLoginCol();
 }
 function llenarVerCol(){
   const area=$('vArea').value, v=$('vCol').value;
@@ -940,7 +1102,7 @@ $('impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new Fil
   r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.cols)throw 0;S={...S,...o};S.conf={...DEF_CONF,...(o.conf||{})};salvar();inicio();alert('Respaldo restaurado.')}catch(x){alert('El archivo no es un respaldo válido.')}};
   r.readAsText(f); e.target.value='';};
 $('logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{S.logo=r.result;salvar();$('logoImg').src=S.logo};r.readAsDataURL(f);e.target.value='';};
+  r.onload=()=>{S.logo=r.result;salvar();$('logoImg').src=S.logo;$('loginLogoImg').src=S.logo};r.readAsDataURL(f);e.target.value='';};
 
 function demo(){
   if(S.cols.length)return;
@@ -958,11 +1120,13 @@ function demo(){
 }
 function inicio(){
   $('logoImg').src=S.logo||LOGO_DEF;
+  $('loginLogoImg').src=S.logo||LOGO_DEF;
   llenarSelects(); pintarPaleta(); pintarCols(); pintarCal(); pintarConf();
   $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
   const hoy=new Date();
   $('fDesde').value=iso(new Date(hoy.getFullYear(),hoy.getMonth(),1));
   $('fHasta').value=iso(new Date(hoy.getFullYear(),hoy.getMonth()+1,0));
+  intentarSesionGuardada();
 }
 cargar(); demo(); inicio();
 </script>
