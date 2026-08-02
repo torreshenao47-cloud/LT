@@ -157,7 +157,7 @@ details.det[open] summary::before{content:'▾ '}
 <!-- ============ PROGRAMACIÓN ============ -->
 <section class="vista on" id="v-prog">
   <div class="card">
-    <h2>Turno activo <span class="sub">Seleccione un turno y haga clic (o arrastre) sobre el calendario para asignarlo</span></h2>
+    <h2>Turno activo <span class="sub">Seleccione un turno y haga clic sobre cada celda del calendario para asignarlo</span></h2>
     <div class="body"><div class="paleta" id="paleta"></div></div>
   </div>
 
@@ -319,7 +319,7 @@ const DEF_TURNOS = [
 ];
 
 let S = {conf:{...DEF_CONF}, turnos:JSON.parse(JSON.stringify(DEF_TURNOS)), cols:[], prog:{}, logo:null};
-let pincel='A', editando=null, ultimoCalculo=null, pintando=false;
+let pincel='A', editando=null, ultimoCalculo=null;
 const LS='limaTransportes_novedades_v1';
 
 function cargar(){ try{const d=localStorage.getItem(LS); if(d){const o=JSON.parse(d); S={...S,...o}; S.conf={...DEF_CONF,...(o.conf||{})};}}catch(e){console.warn(e)} }
@@ -638,23 +638,20 @@ function pintarCal(){
       if(t){ const hs=t.tipo==='M'?horasTurno({...t,ini:a.ini||t.ini,fin:a.fin||t.fin,desMin:a.desMin||0}):horasTurno(t); sum+=hs;
         const lbl=t.tipo==='M'?(a.ini||t.ini).slice(0,5):t.c;
         h+=`<td class="${dom?'sem-sep':''}"><div class="celda" style="background:${t.col}" title="${t.n}${t.ini?' · '+(a.ini||t.ini)+'-'+(a.fin||t.fin):''}"
-          onmousedown="asignar('${c.id}','${f}',event)" onmouseenter="arrastre('${c.id}','${f}',event)">${lbl}</div></td>`;
-      } else h+=`<td class="${dom?'sem-sep':''}"><div class="celda libre" onmousedown="asignar('${c.id}','${f}',event)" onmouseenter="arrastre('${c.id}','${f}',event)">·</div></td>`;
+          onclick="asignar('${c.id}','${f}',event)">${lbl}</div></td>`;
+      } else h+=`<td class="${dom?'sem-sep':''}"><div class="celda libre" onclick="asignar('${c.id}','${f}',event)">·</div></td>`;
     }
     const meta=(S.conf.semanal/7)*nd;
     h+=`<td class="tot ${sum>meta*1.15?'alerta':''}">${sum.toFixed(1)}</td></tr>`;
   });
   $('tblCal').innerHTML=h+'</tbody>';
 }
-document.addEventListener('mousedown',e=>{if(e.target.closest('.celda'))pintando=true});
-document.addEventListener('mouseup',()=>pintando=false);
-function arrastre(id,f,e){ if(pintando)asignar(id,f,e,true) }
-function asignar(id,f,e,drag){
-  if(e&&e.shiftKey&&!drag){ delete (S.prog[id]||{})[f]; salvar(); pintarCal(); return }
+function asignar(id,f,e){
+  if(e&&e.shiftKey){ delete (S.prog[id]||{})[f]; salvar(); pintarCal(); return }
   const t=turno(pincel);
   S.prog[id]=S.prog[id]||{};
-  if(t.tipo==='M'&&!drag){ modalManual(id,f); return }
-  if(S.prog[id][f]&&S.prog[id][f].c===pincel&&!drag){ delete S.prog[id][f] } else { S.prog[id][f]={c:pincel} }
+  if(t.tipo==='M'){ modalManual(id,f); return }
+  if(S.prog[id][f]&&S.prog[id][f].c===pincel){ delete S.prog[id][f] } else { S.prog[id][f]={c:pincel} }
   salvar(); pintarCal();
 }
 function modalManual(id,f){
