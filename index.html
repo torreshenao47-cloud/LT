@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de Turnos y Novedades · Lima Transportes S.A.S.</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --verde:#5CB531; --verde-osc:#357C17; --verde-cla:#8FD45F; --verde-pale:#EDF7E4;
+  --amarillo:#E4DC00; --amarillo-osc:#B8A400; --amarillo-pale:#FBF8D4;
+  --tinta:#1D2B18; --gris:#6B7668; --linea:#E1E7DC; --fondo:#F5F8F2; --blanco:#fff;
+  --rojo:#C0392B; --rojo-pale:#FBEAE8; --azul:#2A6FA8; --azul-pale:#E8F1F8;
+  --sombra:0 1px 3px rgba(29,43,24,.08),0 8px 24px rgba(29,43,24,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;background:var(--fondo);color:var(--tinta);font-size:14px;line-height:1.5}
+button{font-family:inherit;font-size:13px;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:13px;color:var(--tinta)}
+
+/* ---------- Encabezado ---------- */
+header{background:var(--blanco);border-bottom:3px solid var(--verde);padding:14px 26px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:50;box-shadow:0 1px 8px rgba(29,43,24,.05)}
+.logo-box{display:flex;align-items:center;gap:12px;cursor:pointer}
+.logo-box img{height:52px;width:auto;display:block}
+.logo-txt strong{display:block;font-size:22px;color:var(--verde);letter-spacing:-.5px;line-height:1}
+.logo-txt span{display:block;font-size:10.5px;letter-spacing:2.6px;color:var(--verde-osc);font-weight:600}
+.hdr-title{margin-left:6px;padding-left:18px;border-left:1px solid var(--linea)}
+.hdr-title h1{font-size:16px;font-weight:600;letter-spacing:-.2px}
+.hdr-title p{font-size:11.5px;color:var(--gris)}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.chip{background:var(--verde-pale);color:var(--verde-osc);font-size:11px;font-weight:600;padding:5px 11px;border-radius:20px;border:1px solid #D3EBC0}
+
+/* ---------- Pestañas ---------- */
+nav{background:var(--blanco);border-bottom:1px solid var(--linea);padding:0 26px;display:flex;gap:2px;position:sticky;top:83px;z-index:49}
+nav button{background:none;border:none;padding:13px 20px;font-size:13.5px;font-weight:600;color:var(--gris);border-bottom:3px solid transparent;margin-bottom:-1px;transition:.15s}
+nav button:hover{color:var(--verde-osc);background:var(--verde-pale)}
+nav button.on{color:var(--verde-osc);border-bottom-color:var(--amarillo)}
+
+main{padding:22px 26px 70px;max-width:1900px;margin:0 auto}
+.vista{display:none}
+.vista.on{display:block}
+
+/* ---------- Componentes ---------- */
+.card{background:var(--blanco);border:1px solid var(--linea);border-radius:10px;box-shadow:var(--sombra);margin-bottom:18px;overflow:hidden}
+.card>h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--verde-osc);padding:13px 18px;border-bottom:1px solid var(--linea);background:linear-gradient(90deg,var(--verde-pale),transparent);display:flex;align-items:center;gap:10px}
+.card>h2 .sub{text-transform:none;letter-spacing:0;font-weight:400;color:var(--gris);font-size:11.5px;margin-left:auto}
+.body{padding:16px 18px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:5px}
+.f label{font-size:11px;font-weight:600;color:var(--gris);text-transform:uppercase;letter-spacing:.5px}
+.f input,.f select{padding:8px 10px;border:1px solid var(--linea);border-radius:6px;background:var(--blanco);min-width:130px;outline:none}
+.f input:focus,.f select:focus{border-color:var(--verde);box-shadow:0 0 0 3px rgba(92,181,49,.13)}
+.btn{background:var(--verde);color:#fff;border:none;padding:9px 16px;border-radius:6px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:.15s}
+.btn:hover{background:var(--verde-osc)}
+.btn.sec{background:var(--blanco);color:var(--verde-osc);border:1px solid var(--verde)}
+.btn.sec:hover{background:var(--verde-pale)}
+.btn.gris{background:var(--blanco);color:var(--gris);border:1px solid var(--linea)}
+.btn.gris:hover{background:var(--fondo);color:var(--tinta)}
+.btn.am{background:var(--amarillo);color:#4A4200}
+.btn.am:hover{background:var(--amarillo-osc);color:#fff}
+.btn.rojo{background:var(--blanco);color:var(--rojo);border:1px solid #E8C4BF}
+.btn.rojo:hover{background:var(--rojo-pale)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mini{padding:5px 9px;font-size:11.5px;border-radius:5px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--fondo);text-align:left;padding:9px 11px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--gris);font-weight:700;border-bottom:1px solid var(--linea);white-space:nowrap}
+td{padding:9px 11px;border-bottom:1px solid #F0F4EC}
+tbody tr:hover{background:#FAFCF8}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.vacio{padding:34px;text-align:center;color:var(--gris);font-size:13px}
+
+/* ---------- Programación ---------- */
+.paleta{display:flex;gap:7px;flex-wrap:wrap}
+.pincel{border:1.5px solid var(--linea);background:var(--blanco);border-radius:7px;padding:7px 11px;display:flex;flex-direction:column;gap:2px;min-width:96px;text-align:left;transition:.12s}
+.pincel:hover{border-color:var(--verde);transform:translateY(-1px)}
+.pincel.on{border-color:var(--verde-osc);box-shadow:0 0 0 3px rgba(92,181,49,.18)}
+.pincel b{font-size:12.5px;display:flex;align-items:center;gap:6px}
+.pincel small{font-size:10.5px;color:var(--gris)}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+
+.wrap-cal{overflow:auto;max-height:66vh;border-top:1px solid var(--linea)}
+table.cal{border-collapse:separate;border-spacing:0;font-size:11.5px;width:auto;min-width:100%}
+table.cal th,table.cal td{border-right:1px solid #EEF2EA;border-bottom:1px solid #EEF2EA;padding:0}
+table.cal thead th{position:sticky;top:0;z-index:20;background:var(--fondo);padding:4px 2px;text-align:center;min-width:38px}
+table.cal thead th.dom{background:var(--amarillo-pale);color:var(--amarillo-osc)}
+table.cal thead th.fes{background:var(--rojo-pale);color:var(--rojo)}
+table.cal th.nom,table.cal td.nom{position:sticky;left:0;z-index:15;background:var(--blanco);min-width:210px;max-width:210px;padding:6px 10px;text-align:left;box-shadow:2px 0 4px -2px rgba(0,0,0,.08)}
+table.cal thead th.nom{z-index:25;background:var(--fondo)}
+table.cal td.nom b{display:block;font-size:12.5px;font-weight:600}
+table.cal td.nom small{color:var(--gris);font-size:10.5px}
+.celda{width:100%;height:38px;border:none;background:none;font-size:10.5px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer}
+.celda.libre{color:#C6CFC1;font-weight:400}
+.celda:hover{outline:2px solid var(--verde-osc);outline-offset:-2px}
+td.tot{background:var(--verde-pale);font-weight:700;text-align:center;min-width:60px;font-size:12px;color:var(--verde-osc);position:sticky;right:0;box-shadow:-2px 0 4px -2px rgba(0,0,0,.08)}
+th.tot{position:sticky;right:0;z-index:20;background:var(--verde-pale);text-align:center}
+td.tot.alerta{background:var(--rojo-pale);color:var(--rojo)}
+.sem-sep{border-right:2px solid var(--verde) !important}
+
+/* ---------- Novedades ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--blanco);border:1px solid var(--linea);border-radius:9px;padding:13px 15px}
+.kpi span{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--gris);font-weight:600;display:block}
+.kpi b{font-size:25px;font-weight:600;letter-spacing:-1px;display:block;margin-top:3px}
+.kpi.v b{color:var(--verde-osc)} .kpi.a b{color:var(--amarillo-osc)} .kpi.r b{color:var(--rojo)} .kpi.z b{color:var(--azul)}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:11px}
+.tag.ok{background:var(--verde-pale);color:var(--verde-osc)}
+.tag.warn{background:var(--amarillo-pale);color:var(--amarillo-osc)}
+.tag.bad{background:var(--rojo-pale);color:var(--rojo)}
+.alerta-item{display:flex;gap:10px;padding:9px 12px;border-left:3px solid var(--amarillo-osc);background:#FEFCE8;margin-bottom:7px;font-size:12.5px;border-radius:0 6px 6px 0}
+.alerta-item.grave{border-left-color:var(--rojo);background:var(--rojo-pale)}
+details.det summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:12.5px;color:var(--verde-osc);background:var(--verde-pale);border-radius:6px;margin-bottom:8px;list-style:none}
+details.det summary::-webkit-details-marker{display:none}
+details.det summary::before{content:'▸ ';font-size:13px}
+details.det[open] summary::before{content:'▾ '}
+
+.modal{position:fixed;inset:0;background:rgba(29,43,24,.45);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.on{display:flex}
+.modal>div{background:var(--blanco);border-radius:12px;max-width:520px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.28);max-height:88vh;overflow:auto}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--gris);padding:10px 18px;border-top:1px solid var(--linea);background:var(--fondo)}
+.leyenda i{font-style:normal;display:inline-flex;align-items:center;gap:5px}
+.nota{font-size:11.5px;color:var(--gris);line-height:1.6}
+.pill-ley{background:var(--azul-pale);color:var(--azul);border:1px solid #C5DDF0;border-radius:6px;padding:9px 13px;font-size:12px;line-height:1.6}
+@media print{header,nav,.no-print{display:none!important}main{padding:0}.wrap-cal{max-height:none;overflow:visible}.card{box-shadow:none;page-break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-box" onclick="document.getElementById('logoFile').click()" title="Clic para cargar el logo oficial de la empresa">
+    <img id="logoImg" alt="Lima Transportes S.A.S.">
+    <div class="logo-txt"><strong>Lima</strong><span>TRANSPORTES S.A.S.</span></div>
+  </div>
+  <input type="file" id="logoFile" accept="image/*" style="display:none">
+  <div class="hdr-title">
+    <h1>Sistema de Turnos y Novedades</h1>
+    <p>Programación de personal · Liquidación de novedades · Gestión Humana</p>
+  </div>
+  <div class="hdr-right">
+    <span class="chip" id="chipLey">Jornada 42 h · Ley 2101/2021 + Ley 2466/2025</span>
+    <button class="btn gris mini" onclick="respaldar()">⭳ Respaldo</button>
+    <button class="btn gris mini" onclick="document.getElementById('impFile').click()">⭱ Restaurar</button>
+    <input type="file" id="impFile" accept=".json" style="display:none">
+  </div>
+</header>
+
+<nav>
+  <button class="on" data-v="prog">📅 Programación de turnos</button>
+  <button data-v="nov">📊 Novedades · Gestión Humana</button>
+  <button data-v="pers">👥 Colaboradores</button>
+  <button data-v="conf">⚙️ Parámetros legales</button>
+</nav>
+
+<main>
+
+<!-- ============ PROGRAMACIÓN ============ -->
+<section class="vista on" id="v-prog">
+  <div class="card">
+    <h2>Turno activo <span class="sub">Seleccione un turno y haga clic (o arrastre) sobre el calendario para asignarlo</span></h2>
+    <div class="body"><div class="paleta" id="paleta"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Malla de turnos
+      <span class="sub">
+        <div class="row" style="gap:8px">
+          <select id="selMes" onchange="pintarCal()"></select>
+          <select id="selAnio" onchange="pintarCal()"></select>
+          <select id="selArea" onchange="pintarCal()"><option value="">Todas las áreas</option></select>
+          <button class="btn sec mini" onclick="copiarSemana()">⧉ Replicar semana 1</button>
+          <button class="btn gris mini" onclick="limpiarMes()">✕ Limpiar mes</button>
+          <button class="btn am mini" onclick="expProgramacion()">⭳ Excel</button>
+          <button class="btn gris mini" onclick="window.print()">🖨 Imprimir</button>
+        </div>
+      </span>
+    </h2>
+    <div class="wrap-cal"><table class="cal" id="tblCal"></table></div>
+    <div class="leyenda" id="leyenda"></div>
+  </div>
+</section>
+
+<!-- ============ NOVEDADES ============ -->
+<section class="vista" id="v-nov">
+  <div class="card">
+    <h2>Informe de novedades por rango de fechas</h2>
+    <div class="body">
+      <div class="row">
+        <div class="f"><label>Desde</label><input type="date" id="fDesde"></div>
+        <div class="f"><label>Hasta</label><input type="date" id="fHasta"></div>
+        <div class="f"><label>Colaborador</label><select id="fCol"><option value="">Todos</option></select></div>
+        <div class="f"><label>Área</label><select id="fArea"><option value="">Todas</option></select></div>
+        <button class="btn" onclick="calcular()">Calcular novedades</button>
+        <button class="btn am" onclick="expNovedades()" id="btnExp" disabled>⭳ Descargar Excel</button>
+        <button class="btn gris" onclick="rango('q1')">1ª quincena</button>
+        <button class="btn gris" onclick="rango('q2')">2ª quincena</button>
+        <button class="btn gris" onclick="rango('mes')">Mes actual</button>
+      </div>
+    </div>
+  </div>
+  <div id="salidaNov"></div>
+</section>
+
+<!-- ============ COLABORADORES ============ -->
+<section class="vista" id="v-pers">
+  <div class="card">
+    <h2>Registrar colaborador</h2>
+    <div class="body">
+      <div class="row">
+        <div class="f"><label>Documento</label><input id="cDoc" placeholder="1.020.345.678"></div>
+        <div class="f"><label>Nombre completo</label><input id="cNom" placeholder="Nombre y apellidos" style="min-width:250px"></div>
+        <div class="f"><label>Cargo</label><input id="cCar" placeholder="Conductor"></div>
+        <div class="f"><label>Área</label><input id="cAre" placeholder="Operaciones" list="areas"><datalist id="areas"></datalist></div>
+        <div class="f"><label>Ingreso</label><input type="date" id="cIng"></div>
+        <button class="btn" onclick="guardarCol()" id="btnCol">+ Agregar</button>
+        <button class="btn gris" onclick="cancelarCol()" id="btnCancel" style="display:none">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Planta de personal <span class="sub" id="cntCol"></span></h2>
+    <div id="tblCol"></div>
+  </div>
+</section>
+
+<!-- ============ PARÁMETROS ============ -->
+<section class="vista" id="v-conf">
+  <div class="card">
+    <h2>Parámetros legales vigentes</h2>
+    <div class="body">
+      <div class="pill-ley" style="margin-bottom:16px">
+        <b>Marco normativo aplicado.</b> Ley 2101 de 2021 (jornada máxima de <b>42 horas semanales</b> desde el 15 de julio de 2026) y Ley 2466 de 2025 —reforma laboral— (<b>jornada nocturna desde las 7:00 p.m.</b> a partir del 25 de diciembre de 2025 y <b>recargo dominical/festivo del 90%</b> desde el 1 de julio de 2026, 100% desde el 1 de julio de 2027). Semana laboral de lunes a domingo.
+      </div>
+      <div class="row">
+        <div class="f"><label>Jornada máxima semanal (h)</label><input type="number" id="pSem" step="0.5"></div>
+        <div class="f"><label>Inicio jornada nocturna</label><input type="time" id="pNocIni"></div>
+        <div class="f"><label>Fin jornada nocturna</label><input type="time" id="pNocFin"></div>
+        <div class="f"><label>Recargo nocturno %</label><input type="number" id="pRN"></div>
+        <div class="f"><label>Extra diurna %</label><input type="number" id="pHED"></div>
+        <div class="f"><label>Extra nocturna %</label><input type="number" id="pHEN"></div>
+        <div class="f"><label>Dominical / festivo %</label><input type="number" id="pDOM"></div>
+        <div class="f"><label>Máx. extras por día</label><input type="number" id="pMaxD" step="0.5"></div>
+        <div class="f"><label>Máx. extras por semana</label><input type="number" id="pMaxS" step="0.5"></div>
+        <div class="f"><label>Turno noche se imputa al</label><select id="pImput"><option value="fin">Día en que termina</option><option value="ini">Día en que inicia</option></select></div>
+        <button class="btn" onclick="guardarConf()">Guardar parámetros</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Catálogo de turnos
+      <span class="sub">
+        <div class="row" style="gap:8px">
+          <span style="align-self:center">Todo es editable: código, horario, descanso, color y tipo</span>
+          <button class="btn mini" onclick="nuevoTurno()">+ Crear turno</button>
+          <button class="btn gris mini" onclick="restaurarTurnos()">↺ Restaurar catálogo original</button>
+        </div>
+      </span>
+    </h2>
+    <div id="tblTurnos"></div>
+    <div class="leyenda"><i><b>Turno productivo</b> — genera horas y recargos</i><i><b>Horario manual</b> — pide entrada y salida al asignarlo</i><i><b>Descanso</b> — día libre, no genera horas</i><i><b>Novedad / ausentismo</b> — vacaciones, incapacidad, licencia, permiso</i></div>
+  </div>
+  <div class="card">
+    <h2>Festivos <span class="sub" id="anioFes"></span></h2>
+    <div class="body" id="listaFes"></div>
+  </div>
+</section>
+
+</main>
+
+<div class="modal" id="modal"><div id="modalBody"></div></div>
+
+<script>
+/* ============================================================
+   1. PARÁMETROS, CATÁLOGOS Y ESTADO
+   ============================================================ */
+const DEF_CONF = {
+  semanal: 42, nocIni: '19:00', nocFin: '06:00',
+  rn: 35, hed: 25, hen: 75, dom: 90, maxDia: 2, maxSem: 12, imput: 'fin'
+};
+
+const DEF_TURNOS = [
+  {c:'A',  n:'Administrativo largo', ini:'07:00', fin:'17:00', desIni:'12:00', desMin:120, col:'#5CB531', tipo:'T'},
+  {c:'B',  n:'Administrativo',       ini:'07:00', fin:'16:30', desIni:'12:00', desMin:90,  col:'#7DC44F', tipo:'T'},
+  {c:'D',  n:'Turno D (12 h)',       ini:'07:00', fin:'19:00', desIni:'',      desMin:0,   col:'#E4A200', tipo:'T'},
+  {c:'N',  n:'Turno N (12 h)',       ini:'19:00', fin:'07:00', desIni:'',      desMin:0,   col:'#2E4A7D', tipo:'T'},
+  {c:'D8', n:'Turno D-8',            ini:'06:00', fin:'14:00', desIni:'',      desMin:0,   col:'#3FA9A0', tipo:'T'},
+  {c:'T8', n:'Turno T-8',            ini:'14:00', fin:'22:00', desIni:'',      desMin:0,   col:'#B4780F', tipo:'T'},
+  {c:'N8', n:'Turno N-8',            ini:'22:00', fin:'06:00', desIni:'',      desMin:0,   col:'#3B3B6B', tipo:'T'},
+  {c:'DES',n:'Descanso',             ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#B9C4B2', tipo:'D'},
+  {c:'MAN',n:'Horario manual',       ini:'08:00', fin:'17:00', desIni:'',      desMin:0,   col:'#8E44AD', tipo:'M'},
+  {c:'VAC',n:'Vacaciones',           ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#2A8FBD', tipo:'N'},
+  {c:'INC',n:'Incapacidad',          ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#C0392B', tipo:'N'},
+  {c:'LIC',n:'Licencia',             ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#7F5AA8', tipo:'N'},
+  {c:'PER',n:'Permiso remunerado',   ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#557C9E', tipo:'N'},
+  {c:'AUS',n:'Ausencia injustif.',   ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#8B4A3B', tipo:'N'},
+  {c:'CAL',n:'Calamidad / luto',     ini:'',      fin:'',      desIni:'',      desMin:0,   col:'#6D6D6D', tipo:'N'}
+];
+
+let S = {conf:{...DEF_CONF}, turnos:JSON.parse(JSON.stringify(DEF_TURNOS)), cols:[], prog:{}, logo:null};
+let pincel='A', editando=null, ultimoCalculo=null, pintando=false;
+const LS='limaTransportes_novedades_v1';
+
+function cargar(){ try{const d=localStorage.getItem(LS); if(d){const o=JSON.parse(d); S={...S,...o}; S.conf={...DEF_CONF,...(o.conf||{})};}}catch(e){console.warn(e)} }
+function salvar(){ try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){alert('No se pudo guardar localmente: '+e.message)} }
+
+/* ============================================================
+   2. FECHAS Y FESTIVOS DE COLOMBIA (Ley 51 de 1983 · Emiliani)
+   ============================================================ */
+const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DIAS=['Do','Lu','Ma','Mi','Ju','Vi','Sa'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pDate=s=>{const[a,m,d]=s.split('-').map(Number);return new Date(a,m-1,d)};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const fmt=s=>{const d=pDate(s);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()};
+/* lunes = 0 … domingo = 6 */
+const dowLun=d=>(d.getDay()+6)%7;
+function lunesDe(d){return addD(d,-dowLun(d))}
+
+function pascua(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),
+  g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,
+  m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;
+  return new Date(y,mes-1,dia);
+}
+const _cacheFes={};
+function festivos(y){
+  if(_cacheFes[y])return _cacheFes[y];
+  const R={}, add=(d,n)=>R[iso(d)]=n;
+  const lunes=d=>d.getDay()===1?d:addD(d,(8-d.getDay())%7);
+  add(new Date(y,0,1),'Año Nuevo'); add(new Date(y,4,1),'Día del Trabajo');
+  add(new Date(y,6,20),'Independencia'); add(new Date(y,7,7),'Batalla de Boyacá');
+  add(new Date(y,11,8),'Inmaculada Concepción'); add(new Date(y,11,25),'Navidad');
+  add(lunes(new Date(y,0,6)),'Reyes Magos'); add(lunes(new Date(y,2,19)),'San José');
+  add(lunes(new Date(y,5,29)),'San Pedro y San Pablo'); add(lunes(new Date(y,7,15)),'Asunción');
+  add(lunes(new Date(y,9,12)),'Día de la Raza'); add(lunes(new Date(y,10,1)),'Todos los Santos');
+  add(lunes(new Date(y,10,11)),'Independencia de Cartagena');
+  const p=pascua(y);
+  add(addD(p,-3),'Jueves Santo'); add(addD(p,-2),'Viernes Santo');
+  add(lunes(addD(p,39)),'Ascensión'); add(lunes(addD(p,60)),'Corpus Christi');
+  add(lunes(addD(p,68)),'Sagrado Corazón');
+  _cacheFes[y]=R; return R;
+}
+const esFestivo=s=>!!festivos(pDate(s).getFullYear())[s];
+const esDomFes=s=>pDate(s).getDay()===0||esFestivo(s);
+
+/* ============================================================
+   3. MOTOR DE CÁLCULO DE NOVEDADES
+   ============================================================ */
+const min=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+function turno(c){return S.turnos.find(t=>t.c===c)}
+
+/* Devuelve los bloques de 15 min efectivamente trabajados en una asignación */
+function bloques(fecha,asig){
+  const t=turno(asig.c); if(!t||t.tipo==='D'||t.tipo==='N')return [];
+  const ini=asig.ini||t.ini, fin=asig.fin||t.fin;
+  if(!ini||!fin)return [];
+  const base=pDate(fecha), i=min(ini); let f=min(fin);
+  if(f<=i)f+=1440;
+  const dIni=asig.desIni||t.desIni||'', dMin=(asig.desMin!=null?asig.desMin:t.desMin)||0;
+  let dA=-1,dB=-1;
+  if(dMin>0&&dIni){dA=min(dIni); if(dA<i)dA+=1440; dB=dA+dMin;}
+  const out=[];
+  for(let m0=i;m0<f;m0+=15){
+    if(dA>=0&&m0>=dA&&m0<dB)continue;
+    const real=new Date(base.getTime()+m0*60000);
+    out.push({t:real,h:0.25});
+  }
+  return out;
+}
+function esNoc(d){
+  const m=d.getHours()*60+d.getMinutes(), a=min(S.conf.nocIni), b=min(S.conf.nocFin);
+  return a>b ? (m>=a||m<b) : (m>=a&&m<b);
+}
+/* Semana (lunes) a la que se imputa el turno, según el parámetro configurado */
+function semanaDe(fecha,asig){
+  const t=turno(asig.c); const base=pDate(fecha);
+  if(S.conf.imput==='fin'&&t&&t.tipo!=='D'&&t.tipo!=='N'){
+    const ini=asig.ini||t.ini, fin=asig.fin||t.fin;
+    if(ini&&fin&&min(fin)<=min(ini))return iso(lunesDe(addD(base,1)));
+  }
+  return iso(lunesDe(base));
+}
+
+const CONC=[
+  {k:'HO',   n:'Hora ordinaria diurna',                    r:0},
+  {k:'RN',   n:'Recargo nocturno',                         r:()=>S.conf.rn},
+  {k:'RDF',  n:'Recargo dominical / festivo diurno',       r:()=>S.conf.dom},
+  {k:'RDFN', n:'Recargo dominical / festivo nocturno',     r:()=>S.conf.dom+S.conf.rn},
+  {k:'HED',  n:'Hora extra diurna',                        r:()=>S.conf.hed},
+  {k:'HEN',  n:'Hora extra nocturna',                      r:()=>S.conf.hen},
+  {k:'HEDF', n:'Hora extra diurna dominical / festiva',    r:()=>S.conf.hed+S.conf.dom},
+  {k:'HENDF',n:'Hora extra nocturna dominical / festiva',  r:()=>S.conf.hen+S.conf.dom}
+];
+const pct=c=>typeof c.r==='function'?c.r():c.r;
+
+function liquidar(colId,desde,hasta){
+  /* 1. Reunir asignaciones cuya semana imputada toca el rango, agrupadas por semana */
+  const sem={}, novDias={}, diasDesc=[], detalle=[];
+  const d0=pDate(desde), d1=pDate(hasta);
+  const ext0=iso(addD(d0,-8)), ext1=iso(addD(d1,8));
+  for(let d=pDate(ext0); d<=pDate(ext1); d=addD(d,1)){
+    const f=iso(d), a=(S.prog[colId]||{})[f]; if(!a)continue;
+    const t=turno(a.c); if(!t)continue;
+    const sm=semanaDe(f,a);
+    (sem[sm]=sem[sm]||[]).push({f,a,t});
+  }
+  /* 2. Para cada semana, ordenar cronológicamente y clasificar hora a hora */
+  const tot={}; CONC.forEach(c=>tot[c.k]=0);
+  let hTrab=0, extDia={}, extSem={}, alertas=[], diasLab=new Set();
+  Object.keys(sem).sort().forEach(sm=>{
+    const items=sem[sm].sort((x,y)=>x.f.localeCompare(y.f));
+    let acum=0;
+    items.forEach(it=>{
+      const dentro = it.f>=desde && it.f<=hasta;
+      const bs=bloques(it.f,it.a);
+      if(it.t.tipo==='D'&&dentro)diasDesc.push(it.f);
+      if(it.t.tipo==='N'&&dentro)(novDias[it.t.c]=novDias[it.t.c]||[]).push(it.f);
+      if(!bs.length)return;
+      const loc={}; CONC.forEach(c=>loc[c.k]=0);
+      bs.forEach(b=>{
+        const noc=esNoc(b.t), df=esDomFes(iso(b.t)), extra=acum>=S.conf.semanal;
+        acum+=b.h;
+        let k;
+        if(!extra) k = df ? (noc?'RDFN':'RDF') : (noc?'RN':'HO');
+        else       k = df ? (noc?'HENDF':'HEDF') : (noc?'HEN':'HED');
+        loc[k]+=b.h;
+        if(dentro){ tot[k]+=b.h; hTrab+=b.h;
+          if(extra){ extDia[it.f]=(extDia[it.f]||0)+b.h; extSem[sm]=(extSem[sm]||0)+b.h; }
+        }
+      });
+      if(dentro){
+        diasLab.add(it.f);
+        detalle.push({f:it.f, sem:sm, turno:it.t.c, tNom:it.t.n,
+          hor:(it.a.ini||it.t.ini)+' - '+(it.a.fin||it.t.fin),
+          dia:DIAS[pDate(it.f).getDay()], df:esDomFes(it.f), fes:esFestivo(it.f),
+          h:bs.length*0.25, ...loc});
+      }
+    });
+    /* alerta: semana sin día de descanso */
+    const enRango=items.some(i=>i.f>=desde&&i.f<=hasta);
+    if(enRango&&!items.some(i=>i.t.tipo==='D')&&items.filter(i=>i.t.tipo==='T'||i.t.tipo==='M').length>=7)
+      alertas.push({g:1,m:'Semana del '+fmt(sm)+': no se registró día de descanso obligatorio (art. 172 CST).'});
+  });
+  /* 3. Alertas de límites legales */
+  Object.entries(extDia).forEach(([f,h])=>{ if(h>S.conf.maxDia)
+    alertas.push({g:1,m:'El '+fmt(f)+' se registran '+h.toFixed(2)+' h extras: supera el máximo legal de '+S.conf.maxDia+' h diarias.'}); });
+  Object.entries(extSem).forEach(([s,h])=>{ if(h>S.conf.maxSem)
+    alertas.push({g:1,m:'Semana del '+fmt(s)+': '+h.toFixed(2)+' h extras, supera el máximo legal de '+S.conf.maxSem+' h semanales.'}); });
+  const domTrab=detalle.filter(d=>d.df).length;
+  if(domTrab&&!diasDesc.length)alertas.push({g:0,m:'Trabajó '+domTrab+' día(s) dominical/festivo sin descanso compensatorio registrado en el rango.'});
+
+  const extras=tot.HED+tot.HEN+tot.HEDF+tot.HENDF;
+  return {tot, hTrab, extras, ordinarias:hTrab-extras, diasLab:diasLab.size, diasDesc, novDias, detalle, alertas, domTrab};
+}
+</script>
+<script>
+/* ============================================================
+   4. INTERFAZ
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const LOGO_DEF="data:image/svg+xml;base64,"+btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="52" cy="58" r="34" fill="#E4DC00"/><path d="M52 24a34 34 0 0 1 0 68 34 34 0 0 0 0-68z" fill="#5CB531" opacity=".85"/><path d="M46 26c8-14 24-18 34-16-2 12-12 22-26 22-4 0-8-2-8-6z" fill="#5CB531"/><path d="M52 26c6-8 14-12 22-13" stroke="#357C17" stroke-width="2" fill="none"/></svg>`);
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); $('v-'+b.dataset.v).classList.add('on');
+  if(b.dataset.v==='conf')pintarConf();
+});
+
+/* ---------- Colaboradores ---------- */
+function guardarCol(){
+  const doc=$('cDoc').value.trim(), nom=$('cNom').value.trim();
+  if(!nom)return alert('Ingrese el nombre del colaborador.');
+  const o={id:editando||('c'+Date.now()+Math.floor(Math.random()*99)),doc,nom,car:$('cCar').value.trim(),are:$('cAre').value.trim(),ing:$('cIng').value};
+  if(editando){const i=S.cols.findIndex(c=>c.id===editando);S.cols[i]=o;}else S.cols.push(o);
+  cancelarCol(); salvar(); pintarCols(); pintarCal(); llenarSelects();
+}
+function editarCol(id){const c=S.cols.find(x=>x.id===id);editando=id;
+  $('cDoc').value=c.doc;$('cNom').value=c.nom;$('cCar').value=c.car;$('cAre').value=c.are;$('cIng').value=c.ing||'';
+  $('btnCol').textContent='Actualizar';$('btnCancel').style.display='inline-flex';window.scrollTo(0,0);}
+function cancelarCol(){editando=null;['cDoc','cNom','cCar','cAre','cIng'].forEach(i=>$(i).value='');
+  $('btnCol').textContent='+ Agregar';$('btnCancel').style.display='none';}
+function borrarCol(id){const c=S.cols.find(x=>x.id===id);
+  if(!confirm('¿Eliminar a '+c.nom+' y toda su programación?'))return;
+  S.cols=S.cols.filter(x=>x.id!==id); delete S.prog[id]; salvar(); pintarCols(); pintarCal(); llenarSelects();}
+
+function pintarCols(){
+  $('cntCol').textContent=S.cols.length+' colaborador(es)';
+  if(!S.cols.length){$('tblCol').innerHTML='<div class="vacio">Aún no hay colaboradores registrados. Agregue el primero en el formulario superior.</div>';return}
+  let h='<table><thead><tr><th>Documento</th><th>Nombre</th><th>Cargo</th><th>Área</th><th>Ingreso</th><th></th></tr></thead><tbody>';
+  S.cols.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).forEach(c=>{
+    h+=`<tr><td>${c.doc||'—'}</td><td><b>${c.nom}</b></td><td>${c.car||'—'}</td><td>${c.are||'—'}</td><td>${c.ing?fmt(c.ing):'—'}</td>
+    <td style="text-align:right;white-space:nowrap"><button class="btn gris mini" onclick="editarCol('${c.id}')">Editar</button>
+    <button class="btn rojo mini" onclick="borrarCol('${c.id}')">Eliminar</button></td></tr>`;
+  });
+  $('tblCol').innerHTML=h+'</tbody></table>';
+  $('areas').innerHTML=[...new Set(S.cols.map(c=>c.are).filter(Boolean))].map(a=>`<option value="${a}">`).join('');
+}
+
+/* ---------- Paleta de turnos ---------- */
+function pintarPaleta(){
+  $('paleta').innerHTML=S.turnos.map(t=>{
+    const hor=t.tipo==='D'||t.tipo==='N'?'—':(t.ini+' a '+t.fin+(t.desMin?' · '+t.desMin+'′ desc.':''));
+    const hs=horasTurno(t);
+    return `<button class="pincel ${t.c===pincel?'on':''}" onclick="pincel='${t.c}';pintarPaleta()">
+      <b><i class="dot" style="background:${t.col}"></i>${t.c}</b>
+      <small>${t.n}</small><small style="color:${t.col};font-weight:600">${hor}${hs?' · '+hs.toFixed(1)+' h':''}</small></button>`;
+  }).join('');
+  $('leyenda').innerHTML=S.turnos.map(t=>`<i><span class="dot" style="background:${t.col}"></span>${t.c} — ${t.n}</i>`).join('')
+    +'<i style="margin-left:auto;font-weight:600">Semana laboral: lunes a domingo · Máx. '+S.conf.semanal+' h</i>';
+}
+function horasTurno(t){ if(t.tipo==='D'||t.tipo==='N'||!t.ini)return 0;
+  let f=min(t.fin),i=min(t.ini); if(f<=i)f+=1440; return (f-i-(t.desMin||0))/60; }
+
+/* ---------- Calendario ---------- */
+function llenarSelects(){
+  const hoy=new Date();
+  if(!$('selMes').options.length){
+    $('selMes').innerHTML=MESES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+    const y=hoy.getFullYear(); let o='';
+    for(let a=y-2;a<=y+2;a++)o+=`<option value="${a}">${a}</option>`;
+    $('selAnio').innerHTML=o; $('selMes').value=hoy.getMonth(); $('selAnio').value=y;
+  }
+  const areas=[...new Set(S.cols.map(c=>c.are).filter(Boolean))].sort();
+  ['selArea','fArea'].forEach(id=>{const v=$(id).value;
+    $(id).innerHTML='<option value="">Todas las áreas</option>'+areas.map(a=>`<option>${a}</option>`).join(''); $(id).value=v;});
+  const v=$('fCol').value;
+  $('fCol').innerHTML='<option value="">Todos los colaboradores</option>'+S.cols.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>`<option value="${c.id}">${c.nom}</option>`).join('');
+  $('fCol').value=v;
+}
+function colsFiltrados(area){
+  return S.cols.filter(c=>!area||c.are===area).sort((a,b)=>a.nom.localeCompare(b.nom));
+}
+function pintarCal(){
+  const m=+$('selMes').value, y=+$('selAnio').value, area=$('selArea').value;
+  const nd=new Date(y,m+1,0).getDate(), fes=festivos(y);
+  const lista=colsFiltrados(area);
+  if(!lista.length){$('tblCal').innerHTML='<tr><td class="vacio">Registre colaboradores en la pestaña «Colaboradores» para programar sus turnos.</td></tr>';return}
+  let h='<thead><tr><th class="nom">Colaborador</th>';
+  for(let d=1;d<=nd;d++){
+    const dt=new Date(y,m,d), f=iso(dt), dom=dt.getDay()===0, fe=!!fes[f];
+    h+=`<th class="${fe?'fes':(dom?'dom':'')} ${dom?'sem-sep':''}" title="${fes[f]||''}">
+      <div style="font-size:9.5px;color:#8A9686">${DIAS[dt.getDay()]}</div><div style="font-weight:700;font-size:12px">${d}</div></th>`;
+  }
+  h+='<th class="tot">Horas mes</th></tr></thead><tbody>';
+  lista.forEach(c=>{
+    h+=`<tr><td class="nom"><b>${c.nom}</b><small>${c.car||''}${c.are?' · '+c.are:''}</small></td>`;
+    let sum=0;
+    for(let d=1;d<=nd;d++){
+      const dt=new Date(y,m,d), f=iso(dt), a=(S.prog[c.id]||{})[f], t=a?turno(a.c):null;
+      const dom=dt.getDay()===0;
+      if(t){ const hs=t.tipo==='M'?horasTurno({...t,ini:a.ini||t.ini,fin:a.fin||t.fin,desMin:a.desMin||0}):horasTurno(t); sum+=hs;
+        const lbl=t.tipo==='M'?(a.ini||t.ini).slice(0,5):t.c;
+        h+=`<td class="${dom?'sem-sep':''}"><div class="celda" style="background:${t.col}" title="${t.n}${t.ini?' · '+(a.ini||t.ini)+'-'+(a.fin||t.fin):''}"
+          onmousedown="asignar('${c.id}','${f}',event)" onmouseenter="arrastre('${c.id}','${f}',event)">${lbl}</div></td>`;
+      } else h+=`<td class="${dom?'sem-sep':''}"><div class="celda libre" onmousedown="asignar('${c.id}','${f}',event)" onmouseenter="arrastre('${c.id}','${f}',event)">·</div></td>`;
+    }
+    const meta=(S.conf.semanal/7)*nd;
+    h+=`<td class="tot ${sum>meta*1.15?'alerta':''}">${sum.toFixed(1)}</td></tr>`;
+  });
+  $('tblCal').innerHTML=h+'</tbody>';
+}
+document.addEventListener('mousedown',e=>{if(e.target.closest('.celda'))pintando=true});
+document.addEventListener('mouseup',()=>pintando=false);
+function arrastre(id,f,e){ if(pintando)asignar(id,f,e,true) }
+function asignar(id,f,e,drag){
+  if(e&&e.shiftKey&&!drag){ delete (S.prog[id]||{})[f]; salvar(); pintarCal(); return }
+  const t=turno(pincel);
+  S.prog[id]=S.prog[id]||{};
+  if(t.tipo==='M'&&!drag){ modalManual(id,f); return }
+  if(S.prog[id][f]&&S.prog[id][f].c===pincel&&!drag){ delete S.prog[id][f] } else { S.prog[id][f]={c:pincel} }
+  salvar(); pintarCal();
+}
+function modalManual(id,f){
+  const a=(S.prog[id]||{})[f]||{}, t=turno('MAN');
+  $('modalBody').innerHTML=`<div style="padding:18px 20px"><h3 style="font-size:15px;margin-bottom:4px">Horario manual</h3>
+   <p class="nota" style="margin-bottom:14px">${S.cols.find(c=>c.id===id).nom} · ${fmt(f)}</p>
+   <div class="row">
+     <div class="f"><label>Entrada</label><input type="time" id="mIni" value="${a.ini||t.ini}"></div>
+     <div class="f"><label>Salida</label><input type="time" id="mFin" value="${a.fin||t.fin}"></div>
+     <div class="f"><label>Inicio descanso</label><input type="time" id="mDI" value="${a.desIni||''}"></div>
+     <div class="f"><label>Minutos descanso</label><input type="number" id="mDM" value="${a.desMin||0}" style="min-width:100px"></div>
+   </div>
+   <p class="nota" style="margin-top:12px">Si la salida es menor que la entrada, el turno se entiende cruzado al día siguiente.</p>
+   <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+     <button class="btn gris" onclick="cerrarModal()">Cancelar</button>
+     <button class="btn" onclick="okManual('${id}','${f}')">Guardar turno</button></div></div>`;
+  $('modal').classList.add('on');
+}
+function okManual(id,f){
+  S.prog[id]=S.prog[id]||{};
+  S.prog[id][f]={c:'MAN',ini:$('mIni').value,fin:$('mFin').value,desIni:$('mDI').value,desMin:+$('mDM').value||0};
+  cerrarModal(); salvar(); pintarCal();
+}
+function cerrarModal(){$('modal').classList.remove('on')}
+$('modal').onclick=e=>{if(e.target.id==='modal')cerrarModal()};
+
+function copiarSemana(){
+  const m=+$('selMes').value,y=+$('selAnio').value,nd=new Date(y,m+1,0).getDate();
+  if(!confirm('Se replicará el patrón de los 7 primeros días del mes en el resto del mes. ¿Continuar?'))return;
+  colsFiltrados($('selArea').value).forEach(c=>{
+    const base=[]; for(let d=1;d<=7;d++)base.push((S.prog[c.id]||{})[iso(new Date(y,m,d))]);
+    for(let d=8;d<=nd;d++){const src=base[(d-1)%7];const f=iso(new Date(y,m,d));
+      S.prog[c.id]=S.prog[c.id]||{}; if(src)S.prog[c.id][f]={...src}; else delete S.prog[c.id][f];}
+  });
+  salvar(); pintarCal();
+}
+function limpiarMes(){
+  const m=+$('selMes').value,y=+$('selAnio').value,nd=new Date(y,m+1,0).getDate();
+  if(!confirm('Se borrarán todos los turnos de '+MESES[m]+' '+y+'. ¿Continuar?'))return;
+  colsFiltrados($('selArea').value).forEach(c=>{for(let d=1;d<=nd;d++)delete (S.prog[c.id]||{})[iso(new Date(y,m,d))]});
+  salvar(); pintarCal();
+}
+</script>
+<script>
+/* ============================================================
+   5. INFORME DE NOVEDADES
+   ============================================================ */
+function rango(t){
+  const h=new Date(),y=h.getFullYear(),m=h.getMonth();
+  if(t==='q1'){$('fDesde').value=iso(new Date(y,m,1));$('fHasta').value=iso(new Date(y,m,15))}
+  if(t==='q2'){$('fDesde').value=iso(new Date(y,m,16));$('fHasta').value=iso(new Date(y,m+1,0))}
+  if(t==='mes'){$('fDesde').value=iso(new Date(y,m,1));$('fHasta').value=iso(new Date(y,m+1,0))}
+  calcular();
+}
+function calcular(){
+  const d=$('fDesde').value,h=$('fHasta').value;
+  if(!d||!h)return alert('Seleccione el rango de fechas.');
+  if(d>h)return alert('La fecha inicial no puede ser mayor que la final.');
+  const lista=S.cols.filter(c=>(!$('fCol').value||c.id===$('fCol').value)&&(!$('fArea').value||c.are===$('fArea').value))
+                    .sort((a,b)=>a.nom.localeCompare(b.nom));
+  if(!lista.length){$('salidaNov').innerHTML='<div class="card"><div class="vacio">No hay colaboradores que cumplan el filtro.</div></div>';return}
+  const res=lista.map(c=>({col:c,...liquidar(c.id,d,h)}));
+  ultimoCalculo={desde:d,hasta:h,res}; $('btnExp').disabled=false;
+  render(res,d,h);
+}
+function render(res,d,h){
+  const T={}; CONC.forEach(c=>T[c.k]=res.reduce((s,r)=>s+r.tot[c.k],0));
+  const hT=res.reduce((s,r)=>s+r.hTrab,0), eT=res.reduce((s,r)=>s+r.extras,0);
+  const alertas=res.flatMap(r=>r.alertas.map(a=>({...a,nom:r.col.nom})));
+  const n=x=>x?x.toFixed(2):'—';
+
+  let html=`<div class="card"><h2>Resumen del periodo <span class="sub">${fmt(d)} al ${fmt(h)} · ${res.length} colaborador(es)</span></h2>
+  <div class="body"><div class="kpis">
+    <div class="kpi v"><span>Horas trabajadas</span><b>${hT.toFixed(1)}</b></div>
+    <div class="kpi"><span>Horas ordinarias</span><b>${(hT-eT).toFixed(1)}</b></div>
+    <div class="kpi a"><span>Horas extras</span><b>${eT.toFixed(1)}</b></div>
+    <div class="kpi z"><span>Recargo nocturno</span><b>${(T.RN+T.RDFN).toFixed(1)}</b></div>
+    <div class="kpi z"><span>Dominical / festivo</span><b>${(T.RDF+T.RDFN+T.HEDF+T.HENDF).toFixed(1)}</b></div>
+    <div class="kpi ${alertas.length?'r':''}"><span>Alertas legales</span><b>${alertas.length}</b></div>
+  </div></div></div>`;
+
+  if(alertas.length){
+    html+=`<div class="card"><h2>Alertas de cumplimiento</h2><div class="body">`+
+      alertas.map(a=>`<div class="alerta-item ${a.g?'grave':''}"><b>${a.nom}</b><span>${a.m}</span></div>`).join('')+`</div></div>`;
+  }
+
+  html+=`<div class="card"><h2>Novedades por colaborador <span class="sub">Horas por concepto · el % indica el recargo legal aplicable sobre la hora ordinaria</span></h2>
+   <div style="overflow:auto"><table><thead><tr><th>Colaborador</th><th>Área</th><th class="num">Días lab.</th><th class="num">H. trab.</th>`
+   +CONC.map(c=>`<th class="num" title="${c.n}">${c.k}<div style="font-weight:400;text-transform:none;font-size:10px">${pct(c)?'+'+pct(c)+'%':'base'}</div></th>`).join('')
+   +`<th class="num">Descansos</th><th>Estado</th></tr></thead><tbody>`;
+  res.forEach(r=>{
+    html+=`<tr><td><b>${r.col.nom}</b><div style="font-size:11px;color:var(--gris)">${r.col.doc||''} ${r.col.car?'· '+r.col.car:''}</div></td>
+     <td>${r.col.are||'—'}</td><td class="num">${r.diasLab}</td><td class="num"><b>${n(r.hTrab)}</b></td>`
+     +CONC.map(c=>`<td class="num">${n(r.tot[c.k])}</td>`).join('')
+     +`<td class="num">${r.diasDesc.length}</td>
+     <td>${r.alertas.length?`<span class="tag bad">${r.alertas.length} alerta(s)</span>`:'<span class="tag ok">Conforme</span>'}</td></tr>`;
+  });
+  html+=`<tr style="background:var(--verde-pale);font-weight:700"><td colspan="3">TOTAL GENERAL</td><td class="num">${hT.toFixed(2)}</td>`
+   +CONC.map(c=>`<td class="num">${T[c.k].toFixed(2)}</td>`).join('')+`<td colspan="2"></td></tr>`;
+  html+=`</tbody></table></div>
+   <div class="leyenda">`+CONC.map(c=>`<i><b>${c.k}</b> — ${c.n}${pct(c)?' (+'+pct(c)+'%)':''}</i>`).join('')+`</div></div>`;
+
+  /* Detalle día a día */
+  html+=`<div class="card"><h2>Detalle día a día</h2><div class="body">`;
+  res.forEach(r=>{
+    if(!r.detalle.length&&!r.diasDesc.length){html+=`<details class="det"><summary>${r.col.nom} — sin programación en el rango</summary></details>`;return}
+    html+=`<details class="det"><summary>${r.col.nom} — ${r.detalle.length} jornada(s), ${r.hTrab.toFixed(2)} h</summary>
+     <div style="overflow:auto;margin-bottom:14px"><table><thead><tr><th>Fecha</th><th>Día</th><th>Turno</th><th>Horario</th><th class="num">H.</th>`
+     +CONC.map(c=>`<th class="num">${c.k}</th>`).join('')+`</tr></thead><tbody>`;
+    r.detalle.forEach(x=>{
+      html+=`<tr><td>${fmt(x.f)}</td><td>${x.dia}${x.fes?' <span class="tag bad">Festivo</span>':(x.df?' <span class="tag warn">Dom.</span>':'')}</td>
+       <td><b>${x.turno}</b></td><td>${x.hor}</td><td class="num">${x.h.toFixed(2)}</td>`
+       +CONC.map(c=>`<td class="num">${x[c.k]?x[c.k].toFixed(2):'·'}</td>`).join('')+`</tr>`;
+    });
+    html+=`</tbody></table></div>`;
+    const nv=Object.entries(r.novDias);
+    if(r.diasDesc.length||nv.length){
+      html+=`<div class="nota" style="padding:0 4px 10px"><b>Días no laborados:</b> Descanso: ${r.diasDesc.length?r.diasDesc.map(fmt).join(', '):'ninguno'}`
+      +nv.map(([k,v])=>` · ${turno(k).n}: ${v.map(fmt).join(', ')}`).join('')+`</div>`;
+    }
+    html+=`</details>`;
+  });
+  html+=`</div></div>`;
+  $('salidaNov').innerHTML=html;
+}
+
+/* ============================================================
+   6. EXPORTACIÓN A EXCEL
+   ============================================================ */
+function hoja(wb,nombre,aoa,anchos){
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  if(anchos)ws['!cols']=anchos.map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws,nombre.slice(0,31));
+}
+function expNovedades(){
+  if(!ultimoCalculo)return;
+  const {desde,hasta,res}=ultimoCalculo, wb=XLSX.utils.book_new();
+  const enc=['Documento','Colaborador','Cargo','Área','Días laborados','Horas trabajadas','Horas ordinarias','Horas extras',
+    ...CONC.map(c=>c.k+' ('+(pct(c)?'+'+pct(c)+'%':'base')+')'),'Días descanso','Alertas'];
+  const aoa=[['LIMA TRANSPORTES S.A.S. · INFORME DE NOVEDADES DE PERSONAL'],
+    ['Periodo: '+fmt(desde)+' al '+fmt(hasta)+'   |   Generado: '+fmt(iso(new Date()))],
+    ['Jornada máxima semanal: '+S.conf.semanal+' h (lunes a domingo) · Jornada nocturna: '+S.conf.nocIni+' a '+S.conf.nocFin+
+     ' · Recargos: nocturno '+S.conf.rn+'%, extra diurna '+S.conf.hed+'%, extra nocturna '+S.conf.hen+'%, dominical/festivo '+S.conf.dom+'%'],[],enc];
+  res.forEach(r=>aoa.push([r.col.doc||'',r.col.nom,r.col.car||'',r.col.are||'',r.diasLab,+r.hTrab.toFixed(2),+r.ordinarias.toFixed(2),+r.extras.toFixed(2),
+    ...CONC.map(c=>+r.tot[c.k].toFixed(2)),r.diasDesc.length,r.alertas.length]));
+  const T=CONC.map(c=>+res.reduce((s,r)=>s+r.tot[c.k],0).toFixed(2));
+  aoa.push([]); aoa.push(['','TOTAL GENERAL','','',res.reduce((s,r)=>s+r.diasLab,0),
+    +res.reduce((s,r)=>s+r.hTrab,0).toFixed(2),+res.reduce((s,r)=>s+r.ordinarias,0).toFixed(2),+res.reduce((s,r)=>s+r.extras,0).toFixed(2),...T]);
+  hoja(wb,'Resumen novedades',aoa,[14,30,18,16,12,14,14,12,...CONC.map(()=>11),12,9]);
+
+  const det=[['Documento','Colaborador','Fecha','Día','Semana (lunes)','Turno','Descripción','Horario','Dom/Fest','Horas',...CONC.map(c=>c.k)]];
+  res.forEach(r=>r.detalle.forEach(x=>det.push([r.col.doc||'',r.col.nom,fmt(x.f),x.dia,fmt(x.sem),x.turno,x.tNom,x.hor,
+    x.fes?'Festivo':(x.df?'Domingo':''),+x.h.toFixed(2),...CONC.map(c=>+(x[c.k]||0).toFixed(2))])));
+  hoja(wb,'Detalle día a día',det,[14,28,12,6,14,8,22,16,10,9,...CONC.map(()=>10)]);
+
+  const nd=[['Documento','Colaborador','Concepto','Fecha']];
+  res.forEach(r=>{ r.diasDesc.forEach(f=>nd.push([r.col.doc||'',r.col.nom,'Descanso',fmt(f)]));
+    Object.entries(r.novDias).forEach(([k,v])=>v.forEach(f=>nd.push([r.col.doc||'',r.col.nom,turno(k).n,fmt(f)]))); });
+  hoja(wb,'Ausentismo',nd,[14,28,22,12]);
+
+  const al=[['Colaborador','Severidad','Alerta']];
+  res.forEach(r=>r.alertas.forEach(a=>al.push([r.col.nom,a.g?'Alta':'Media',a.m])));
+  hoja(wb,'Alertas legales',al,[28,12,95]);
+
+  const gl=[['Código','Concepto','Recargo legal','Fundamento']];
+  CONC.forEach(c=>gl.push([c.k,c.n,pct(c)?'+'+pct(c)+'%':'Hora base','Art. 160, 161, 168 y 179 CST · Ley 2101/2021 · Ley 2466/2025']));
+  gl.push([]); gl.push(['Criterio de cálculo','Las horas se clasifican bloque a bloque según la hora real del reloj. Dentro de cada semana (lunes a domingo) las primeras '+S.conf.semanal+' horas son ordinarias; el excedente se liquida como trabajo suplementario.']);
+  gl.push(['Turnos nocturnos','Las horas de un turno que cruza la medianoche se imputan a la semana '+(S.conf.imput==='fin'?'en que el turno TERMINA':'en que el turno INICIA')+', conservando su carácter nocturno o dominical según la hora real.']);
+  hoja(wb,'Glosario y criterios',gl,[12,42,16,60]);
+
+  XLSX.writeFile(wb,'Novedades_Lima_Transportes_'+desde+'_a_'+hasta+'.xlsx');
+}
+function expProgramacion(){
+  const m=+$('selMes').value,y=+$('selAnio').value,nd=new Date(y,m+1,0).getDate(),fes=festivos(y);
+  const lista=colsFiltrados($('selArea').value);
+  const wb=XLSX.utils.book_new();
+  const h1=['Documento','Colaborador','Cargo','Área']; for(let d=1;d<=nd;d++)h1.push(DIAS[new Date(y,m,d).getDay()]+' '+d);
+  h1.push('Horas mes');
+  const aoa=[['LIMA TRANSPORTES S.A.S. · PROGRAMACIÓN DE TURNOS'],[MESES[m]+' de '+y+($('selArea').value?' · Área: '+$('selArea').value:'')],[],h1];
+  lista.forEach(c=>{
+    const fila=[c.doc||'',c.nom,c.car||'',c.are||'']; let sum=0;
+    for(let d=1;d<=nd;d++){const f=iso(new Date(y,m,d)),a=(S.prog[c.id]||{})[f],t=a?turno(a.c):null;
+      if(t){sum+=t.tipo==='M'?horasTurno({...t,ini:a.ini,fin:a.fin,desMin:a.desMin||0}):horasTurno(t);
+        fila.push(t.tipo==='M'?(a.ini+'-'+a.fin):t.c);}else fila.push('');}
+    fila.push(+sum.toFixed(1)); aoa.push(fila);
+  });
+  aoa.push([]); aoa.push(['Convenciones:']);
+  S.turnos.forEach(t=>aoa.push([t.c,t.n,t.ini?t.ini+' a '+t.fin:'',t.desMin?t.desMin+' min de descanso':'']));
+  aoa.push([]); aoa.push(['Festivos del mes:']);
+  for(let d=1;d<=nd;d++){const f=iso(new Date(y,m,d)); if(fes[f])aoa.push([fmt(f),fes[f]]);}
+  hoja(wb,MESES[m]+' '+y,aoa,[14,30,18,16,...Array(nd).fill(7),10]);
+  XLSX.writeFile(wb,'Programacion_Turnos_'+MESES[m]+'_'+y+'.xlsx');
+}
+
+/* ============================================================
+   7. PARÁMETROS, RESPALDO E INICIO
+   ============================================================ */
+function pintarConf(){
+  const c=S.conf;
+  $('pSem').value=c.semanal;$('pNocIni').value=c.nocIni;$('pNocFin').value=c.nocFin;$('pRN').value=c.rn;
+  $('pHED').value=c.hed;$('pHEN').value=c.hen;$('pDOM').value=c.dom;$('pMaxD').value=c.maxDia;$('pMaxS').value=c.maxSem;$('pImput').value=c.imput;
+  const TIPOS={T:'Turno productivo',M:'Horario manual',D:'Descanso',N:'Novedad / ausentismo'};
+  const est='border:1px solid var(--linea);background:var(--blanco);border-radius:5px;padding:5px 7px';
+  let h='<div style="overflow:auto"><table><thead><tr><th>Código</th><th>Descripción</th><th>Tipo</th><th>Entrada</th><th>Salida</th><th>Inicio descanso</th><th class="num">Min. desc.</th><th class="num">Horas efectivas</th><th>Color</th><th class="num">Uso</th><th></th></tr></thead><tbody>';
+  S.turnos.forEach((t,i)=>{
+    const ed=t.tipo==='T'||t.tipo==='M', u=usoTurno(t.c);
+    h+=`<tr><td><input value="${t.c}" maxlength="6" onchange="cambiarCodigo(${i},this.value)" style="${est};width:66px;font-weight:700;text-transform:uppercase"></td>
+    <td><input value="${t.n}" onchange="modTurno(${i},'n',this.value)" style="${est};width:100%;min-width:170px"></td>
+    <td><select onchange="modTurno(${i},'tipo',this.value)" style="${est}">`
+      +Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${t.tipo===k?'selected':''}>${v}</option>`).join('')+`</select></td>
+    <td>${ed?`<input type="time" value="${t.ini}" onchange="modTurno(${i},'ini',this.value)" style="${est}">`:'—'}</td>
+    <td>${ed?`<input type="time" value="${t.fin}" onchange="modTurno(${i},'fin',this.value)" style="${est}">`:'—'}</td>
+    <td>${ed?`<input type="time" value="${t.desIni||''}" onchange="modTurno(${i},'desIni',this.value)" style="${est}">`:'—'}</td>
+    <td class="num">${ed?`<input type="number" min="0" step="15" value="${t.desMin||0}" onchange="modTurno(${i},'desMin',+this.value)" style="${est};width:64px;text-align:right">`:'—'}</td>
+    <td class="num"><b>${horasTurno(t).toFixed(2)}</b></td>
+    <td><input type="color" value="${t.col}" onchange="modTurno(${i},'col',this.value)" style="border:none;background:none;width:44px;height:26px;cursor:pointer"></td>
+    <td class="num" style="color:var(--gris)">${u||'—'}</td>
+    <td style="text-align:right;white-space:nowrap">
+      <button class="btn gris mini" onclick="moverTurno(${i},-1)" title="Subir">↑</button>
+      <button class="btn gris mini" onclick="moverTurno(${i},1)" title="Bajar">↓</button>
+      <button class="btn rojo mini" onclick="borrarTurno(${i})" title="Eliminar">✕</button></td></tr>`;
+  });
+  $('tblTurnos').innerHTML=h+'</tbody></table></div>';
+  const y=+($('selAnio').value||new Date().getFullYear()), fs=festivos(y);
+  $('anioFes').textContent='Año '+y+' · '+Object.keys(fs).length+' días · calculados con la Ley 51 de 1983 (Ley Emiliani)';
+  $('listaFes').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px">'+
+    Object.entries(fs).sort().map(([f,n])=>`<div style="font-size:12.5px;padding:6px 10px;background:var(--fondo);border-radius:6px"><b>${fmt(f)}</b> · ${n}</div>`).join('')+'</div>';
+}
+function refrescarTurnos(){salvar();pintarPaleta();pintarCal();pintarConf()}
+function modTurno(i,k,v){
+  const t=S.turnos[i];
+  if(k==='tipo'&&(v==='T'||v==='M')&&!t.ini){t.ini='08:00';t.fin='17:00'}
+  t[k]=v; refrescarTurnos();
+}
+/* Cuántas veces está usado un turno en la programación */
+function usoTurno(c){let n=0;Object.values(S.prog).forEach(p=>Object.values(p).forEach(a=>{if(a.c===c)n++}));return n}
+/* Cambiar el código y arrastrar consigo toda la programación existente */
+function cambiarCodigo(i,v){
+  const nuevo=(v||'').trim().toUpperCase().replace(/\s+/g,''), viejo=S.turnos[i].c;
+  if(!nuevo)return alert('El código no puede quedar vacío.')||pintarConf();
+  if(nuevo===viejo)return;
+  if(S.turnos.some((t,j)=>j!==i&&t.c===nuevo))return alert('Ya existe un turno con el código '+nuevo+'.')||pintarConf();
+  S.turnos[i].c=nuevo;
+  Object.values(S.prog).forEach(p=>Object.values(p).forEach(a=>{if(a.c===viejo)a.c=nuevo}));
+  if(pincel===viejo)pincel=nuevo;
+  refrescarTurnos();
+}
+function nuevoTurno(){
+  let c='T'+(S.turnos.length+1), n=1;
+  while(S.turnos.some(t=>t.c===c))c='T'+(S.turnos.length+(++n));
+  S.turnos.push({c,n:'Nuevo turno',ini:'08:00',fin:'17:00',desIni:'',desMin:0,col:'#5CB531',tipo:'T'});
+  refrescarTurnos();
+  setTimeout(()=>$('tblTurnos').querySelector('tbody tr:last-child input').select(),60);
+}
+function borrarTurno(i){
+  const t=S.turnos[i], u=usoTurno(t.c);
+  if(S.turnos.length<=1)return alert('Debe existir al menos un turno.');
+  if(!confirm('¿Eliminar el turno «'+t.c+' — '+t.n+'»?'+(u?'\n\nEstá asignado '+u+' vez(ces) en la programación. Esas casillas quedarán vacías.':'')))return;
+  if(u)Object.values(S.prog).forEach(p=>Object.keys(p).forEach(f=>{if(p[f].c===t.c)delete p[f]}));
+  S.turnos.splice(i,1);
+  if(pincel===t.c)pincel=S.turnos[0].c;
+  refrescarTurnos();
+}
+function moverTurno(i,d){
+  const j=i+d; if(j<0||j>=S.turnos.length)return;
+  [S.turnos[i],S.turnos[j]]=[S.turnos[j],S.turnos[i]]; refrescarTurnos();
+}
+function restaurarTurnos(){
+  if(!confirm('Se restaurará el catálogo original de turnos de la empresa. Los turnos que usted haya creado se perderán, pero la programación ya asignada se conserva. ¿Continuar?'))return;
+  S.turnos=JSON.parse(JSON.stringify(DEF_TURNOS));
+  if(!S.turnos.some(t=>t.c===pincel))pincel=S.turnos[0].c;
+  refrescarTurnos();
+}
+function guardarConf(){
+  S.conf={semanal:+$('pSem').value,nocIni:$('pNocIni').value,nocFin:$('pNocFin').value,rn:+$('pRN').value,
+    hed:+$('pHED').value,hen:+$('pHEN').value,dom:+$('pDOM').value,maxDia:+$('pMaxD').value,maxSem:+$('pMaxS').value,imput:$('pImput').value};
+  salvar(); pintarPaleta(); pintarCal();
+  $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
+  alert('Parámetros actualizados.');
+}
+function respaldar(){
+  const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}), a=document.createElement('a');
+  a.href=URL.createObjectURL(b); a.download='Respaldo_Lima_Transportes_'+iso(new Date())+'.json'; a.click();
+}
+$('impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.cols)throw 0;S={...S,...o};S.conf={...DEF_CONF,...(o.conf||{})};salvar();inicio();alert('Respaldo restaurado.')}catch(x){alert('El archivo no es un respaldo válido.')}};
+  r.readAsText(f); e.target.value='';};
+$('logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{S.logo=r.result;salvar();$('logoImg').src=S.logo};r.readAsDataURL(f);e.target.value='';};
+
+function demo(){
+  if(S.cols.length)return;
+  const base=[['1020345678','Carlos Andrés Ramírez','Conductor','Operaciones'],
+    ['52987412','Luisa Fernanda Gómez','Auxiliar logística','Operaciones'],
+    ['79654321','Jorge Enrique Martínez','Coordinador de patio','Operaciones'],
+    ['1098765432','Diana Marcela Ruiz','Analista de nómina','Gestión Humana']];
+  base.forEach((b,i)=>S.cols.push({id:'demo'+i,doc:b[0],nom:b[1],car:b[2],are:b[3],ing:''}));
+  const pat=[['D','D','N','N','DES','DES','D'],['B','B','B','B','B','DES','DES'],
+    ['D8','D8','T8','T8','N8','N8','DES'],['A','A','A','A','A','DES','DES']];
+  const hoy=new Date(), y=hoy.getFullYear(), m=hoy.getMonth(), nd=new Date(y,m+1,0).getDate();
+  S.cols.forEach((c,i)=>{S.prog[c.id]={};
+    for(let d=1;d<=nd;d++){const dt=new Date(y,m,d);S.prog[c.id][iso(dt)]={c:pat[i][dowLun(dt)]}}});
+  salvar();
+}
+function inicio(){
+  $('logoImg').src=S.logo||LOGO_DEF;
+  llenarSelects(); pintarPaleta(); pintarCols(); pintarCal(); pintarConf();
+  $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
+  const hoy=new Date();
+  $('fDesde').value=iso(new Date(hoy.getFullYear(),hoy.getMonth(),1));
+  $('fHasta').value=iso(new Date(hoy.getFullYear(),hoy.getMonth()+1,0));
+}
+cargar(); demo(); inicio();
+</script>
+</body>
+</html>
