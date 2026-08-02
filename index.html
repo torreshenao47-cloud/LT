@@ -655,8 +655,8 @@ function asignar(id,f,e){
   salvar(); pintarCal();
 }
 function modalManual(id,f){
-  const a=(S.prog[id]||{})[f]||{}, t=turno('MAN');
-  $('modalBody').innerHTML=`<div style="padding:18px 20px"><h3 style="font-size:15px;margin-bottom:4px">Horario manual</h3>
+  const a=(S.prog[id]||{})[f]||{}, t=turno(pincel);
+  $('modalBody').innerHTML=`<div style="padding:18px 20px"><h3 style="font-size:15px;margin-bottom:4px">${t.n}</h3>
    <p class="nota" style="margin-bottom:14px">${S.cols.find(c=>c.id===id).nom} · ${fmt(f)}</p>
    <div class="row">
      <div class="f"><label>Entrada</label><input type="time" id="mIni" value="${a.ini||t.ini}"></div>
@@ -672,7 +672,7 @@ function modalManual(id,f){
 }
 function okManual(id,f){
   S.prog[id]=S.prog[id]||{};
-  S.prog[id][f]={c:'MAN',ini:$('mIni').value,fin:$('mFin').value,desIni:$('mDI').value,desMin:+$('mDM').value||0};
+  S.prog[id][f]={c:pincel,ini:$('mIni').value,fin:$('mFin').value,desIni:$('mDI').value,desMin:+$('mDM').value||0};
   cerrarModal(); salvar(); pintarCal();
 }
 function cerrarModal(){$('modal').classList.remove('on')}
