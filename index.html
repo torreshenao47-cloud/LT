@@ -155,7 +155,7 @@ details.det[open] summary::before{content:'▾ '}
 <div id="login-screen">
   <div class="login-card">
     <div class="login-logo"><img id="loginLogoImg" alt="Lima Transportes S.A.S."></div>
-    <p class="login-sub">Sistema de Turnos y Novedades</p>
+    <p class="login-sub">Lima Transportes S.A.S.</p>
 
     <div class="login-role">
       <button class="on" id="rolColBtn" onclick="cambiarRolLogin('op')">👷 Soy colaborador</button>
@@ -686,6 +686,7 @@ async function entrarComoAdmin(){
 
   $('logoImg').src=S.logo||LOGO_DEF; $('loginLogoImg').src=S.logo||LOGO_DEF;
   llenarSelects(); pintarPaleta(); pintarCols(); pintarCal(); pintarConf();
+  $('chipLey').style.display='inline-flex';
   $('chipLey').textContent='Jornada '+S.conf.semanal+' h · Nocturno desde '+S.conf.nocIni;
   const hoy=new Date();
   $('fDesde').value=iso(new Date(hoy.getFullYear(),hoy.getMonth(),1));
@@ -711,6 +712,7 @@ async function entrarComoOperativo(id,doc,filas){
   const c=S.cols[0];
   $('chipUsuario').textContent='👷 '+(c?c.nom:'Colaborador');
   $('chipUsuario').style.display='inline-flex';
+  $('chipLey').style.display='none';
   $('mainNav').style.display='none';
   document.querySelectorAll('.vista').forEach(x=>x.classList.remove('on'));
   $('v-ver').classList.add('on');
