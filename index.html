@@ -199,7 +199,7 @@ details.det[open] summary::before{content:'▾ '}
     <div class="wrap-cal"><table class="cal" id="tblVer"></table></div>
     <div class="leyenda" id="leyendaVer"></div>
   </div>
-  <div class="card" id="cardVerVacio"><div class="vacio">Seleccione un área y un colaborador para ver su turno del mes.</div></div>
+  <div class="card" id="cardVerVacio"><div class="vacio">No hay colaboradores registrados para este filtro.</div></div>
 </section>
 
 <!-- ============ NOVEDADES ============ -->
@@ -564,20 +564,12 @@ function llenarSelects(){
 function llenarVerCol(){
   const area=$('vArea').value, v=$('vCol').value;
   const lista=colsFiltrados(area);
-  $('vCol').innerHTML='<option value="">Seleccione…</option>'+lista.map(c=>`<option value="${c.id}">${c.nom}${c.car?' · '+c.car:''}</option>`).join('');
+  $('vCol').innerHTML='<option value="">Todos los colaboradores'+(area?' del área':'')+'</option>'+lista.map(c=>`<option value="${c.id}">${c.nom}${c.car?' · '+c.car:''}</option>`).join('');
   $('vCol').value=lista.some(c=>c.id===v)?v:'';
   pintarVer();
 }
-function pintarVer(){
-  const id=$('vCol').value;
-  if(!id){$('cardVer').style.display='none';$('cardVerVacio').style.display='block';return}
-  const c=S.cols.find(x=>x.id===id);
-  if(!c){$('cardVer').style.display='none';$('cardVerVacio').style.display='block';return}
-  $('cardVerVacio').style.display='none'; $('cardVer').style.display='block';
-  const m=+$('vMes').value, y=+$('vAnio').value, nd=new Date(y,m+1,0).getDate(), fes=festivos(y);
-  $('verNombre').textContent=c.nom;
-  $('verSub').textContent=(c.car?c.car+' · ':'')+(c.are?c.are+' · ':'')+MESES[m]+' '+y;
-
+/* Tabla de calendario de solo lectura para uno o varios colaboradores */
+function tablaCalReadonly(lista,m,y,nd,fes){
   let h='<thead><tr><th class="nom">Colaborador</th>';
   for(let d=1;d<=nd;d++){
     const dt=new Date(y,m,d), f=iso(dt), dom=dt.getDay()===0, fe=!!fes[f];
@@ -585,19 +577,41 @@ function pintarVer(){
       <div style="font-size:9.5px;color:#8A9686">${DIAS[dt.getDay()]}</div><div style="font-weight:700;font-size:12px">${d}</div></th>`;
   }
   h+='<th class="tot">Horas mes</th></tr></thead><tbody>';
-  h+=`<tr><td class="nom"><b>${c.nom}</b><small>${c.car||''}${c.are?' · '+c.are:''}</small></td>`;
-  let sum=0;
-  for(let d=1;d<=nd;d++){
-    const dt=new Date(y,m,d), f=iso(dt), a=(S.prog[c.id]||{})[f], t=a?turno(a.c):null;
-    const dom=dt.getDay()===0;
-    if(t){ const hs=t.tipo==='M'?horasTurno({...t,ini:a.ini||t.ini,fin:a.fin||t.fin,desMin:a.desMin||0}):horasTurno(t); sum+=hs;
-      const lbl=t.tipo==='M'?(a.ini||t.ini).slice(0,5):t.c;
-      h+=`<td class="${dom?'sem-sep':''}"><div class="celda" style="background:${t.col};cursor:default" title="${t.n}${t.ini?' · '+(a.ini||t.ini)+'-'+(a.fin||t.fin):''}">${lbl}</div></td>`;
-    } else h+=`<td class="${dom?'sem-sep':''}"><div class="celda libre" style="cursor:default">·</div></td>`;
+  lista.forEach(c=>{
+    h+=`<tr><td class="nom"><b>${c.nom}</b><small>${c.car||''}${c.are?' · '+c.are:''}</small></td>`;
+    let sum=0;
+    for(let d=1;d<=nd;d++){
+      const dt=new Date(y,m,d), f=iso(dt), a=(S.prog[c.id]||{})[f], t=a?turno(a.c):null;
+      const dom=dt.getDay()===0;
+      if(t){ const hs=t.tipo==='M'?horasTurno({...t,ini:a.ini||t.ini,fin:a.fin||t.fin,desMin:a.desMin||0}):horasTurno(t); sum+=hs;
+        const lbl=t.tipo==='M'?(a.ini||t.ini).slice(0,5):t.c;
+        h+=`<td class="${dom?'sem-sep':''}"><div class="celda" style="background:${t.col};cursor:default" title="${t.n}${t.ini?' · '+(a.ini||t.ini)+'-'+(a.fin||t.fin):''}">${lbl}</div></td>`;
+      } else h+=`<td class="${dom?'sem-sep':''}"><div class="celda libre" style="cursor:default">·</div></td>`;
+    }
+    const meta=(S.conf.semanal/7)*nd;
+    h+=`<td class="tot ${sum>meta*1.15?'alerta':''}">${sum.toFixed(1)}</td></tr>`;
+  });
+  return h+'</tbody>';
+}
+function pintarVer(){
+  const id=$('vCol').value, area=$('vArea').value;
+  const m=+$('vMes').value, y=+$('vAnio').value, nd=new Date(y,m+1,0).getDate(), fes=festivos(y);
+
+  if(id){
+    const c=S.cols.find(x=>x.id===id);
+    if(!c){$('cardVer').style.display='none';$('cardVerVacio').style.display='block';return}
+    $('cardVerVacio').style.display='none'; $('cardVer').style.display='block';
+    $('verNombre').textContent=c.nom;
+    $('verSub').textContent=(c.car?c.car+' · ':'')+(c.are?c.are+' · ':'')+MESES[m]+' '+y;
+    $('tblVer').innerHTML=tablaCalReadonly([c],m,y,nd,fes);
+  } else {
+    const lista=colsFiltrados(area);
+    if(!lista.length){$('cardVer').style.display='none';$('cardVerVacio').style.display='block';return}
+    $('cardVerVacio').style.display='none'; $('cardVer').style.display='block';
+    $('verNombre').textContent=area||'Todos los colaboradores';
+    $('verSub').textContent=lista.length+' colaborador(es) · '+MESES[m]+' '+y;
+    $('tblVer').innerHTML=tablaCalReadonly(lista,m,y,nd,fes);
   }
-  const meta=(S.conf.semanal/7)*nd;
-  h+=`<td class="tot ${sum>meta*1.15?'alerta':''}">${sum.toFixed(1)}</td></tr>`;
-  $('tblVer').innerHTML=h+'</tbody>';
   $('leyendaVer').innerHTML=S.turnos.map(t=>`<i><span class="dot" style="background:${t.col}"></span>${t.c} — ${t.n}</i>`).join('');
 }
 function colsFiltrados(area){
